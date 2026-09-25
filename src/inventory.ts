@@ -82,3 +82,36 @@ export function sha256(buffer: Buffer): string {
 }
 
 /** Recursively collect matching file paths, sorted deterministically. */
+export async function collectFiles(
+  root: string,
+  extension: string = DEFAULT_EXTENSION,
+  excludes: readonly string[] = DEFAULT_EXCLUDES,
+): Promise<string[]> {
+  const normalizedExt = extension.startsWith('.') ? extension.toLowerCase() : `.${extension.toLowerCase()}`;
+  const excluded = new Set(excludes.map((p) => toPosixPath(p)));
+  const results: string[] = [];
+
+  async function walk(dir: string): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.name === '.git' || entry.name === 'node_modules') {
+        continue;
+      }
+      const fullPath = join(dir, entry.name);
+      const relPath = toPosixPath(relative(root, fullPath));
+      if (excluded.has(relPath)) {
+        continue;
+      }
+      if (entry.isDirectory()) {
+        await walk(fullPath);
+      } else if (entry.isFile() && entry.name.toLowerCase().endsWith(normalizedExt)) {
+        results.push(relPath);
+      }
+    }
+  }
+
+  await walk(root);
+  return results.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/** Build an inventory entry for a single file. */
