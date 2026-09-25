@@ -115,3 +115,39 @@ export async function collectFiles(
 }
 
 /** Build an inventory entry for a single file. */
+export async function inspectFile(root: string, relativePath: string): Promise<InventoryEntry> {
+  const absolutePath = resolve(root, relativePath);
+  const info = await stat(absolutePath);
+  if (!info.isFile()) {
+    throw new Error(`Not a regular file: ${relativePath}`);
+  }
+  const buffer = await readFile(absolutePath);
+  return {
+    path: toPosixPath(relativePath),
+    bytes: buffer.length,
+    sha256: sha256(buffer),
+    encoding: detectEncoding(buffer),
+  };
+}
+
+/** Scan the target directory and produce a complete baseline inventory. */
+export async function buildInventory(options: ScanOptions = {}): Promise<BaselineInventory> {
+  const root = resolve(options.root ?? process.cwd());
+  const extension = options.extension ?? DEFAULT_EXTENSION;
+  const excludes = options.exclude ?? DEFAULT_EXCLUDES;
+  const paths = await collectFiles(root, extension, excludes);
+  const entries: InventoryEntry[] = [];
+
+  for (const filePath of paths) {
+    entries.push(await inspectFile(root, filePath));
+  }
+
+  return {
+    version: 1,
+    generatedAt: options.generatedAt ?? new Date().toISOString(),
+    root: '.',
+    fileCount: entries.length,
+    totalBytes: entries.reduce((sum, entry) => sum + entry.bytes, 0),
+    entries,
+  };
+}
