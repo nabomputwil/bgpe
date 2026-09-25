@@ -50,3 +50,35 @@ export function toPosixPath(value: string): string {
  * BOMs take precedence, followed by NUL-byte patterns for UTF-16 and a
  * strict UTF-8 validation pass; undecodable content is reported as binary.
  */
+export function detectEncoding(buffer: Buffer): DetectedEncoding {
+  if (buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) {
+    return 'utf-8-bom';
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xff && buffer[1] === 0xfe) {
+    return 'utf-16le';
+  }
+  if (buffer.length >= 2 && buffer[0] === 0xfe && buffer[1] === 0xff) {
+    return 'utf-16be';
+  }
+  if (buffer.length >= 4 && buffer[0] === 0x00 && buffer[2] === 0x00 && buffer[1] !== 0x00) {
+    return 'utf-16be';
+  }
+  if (buffer.length >= 4 && buffer[1] === 0x00 && buffer[3] === 0x00 && buffer[0] !== 0x00) {
+    return 'utf-16le';
+  }
+  if (buffer.includes(0x00)) {
+    return 'binary';
+  }
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    return 'utf-8';
+  } catch {
+    return 'binary';
+  }
+}
+
+export function sha256(buffer: Buffer): string {
+  return createHash('sha256').update(buffer).digest('hex');
+}
+
+/** Recursively collect matching file paths, sorted deterministically. */
