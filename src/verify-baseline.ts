@@ -8,3 +8,10 @@ export interface VerificationIssue {
   detail: string;
 }
 
+export interface VerificationResult {
+  ok: boolean;
+  checked: number;
+  issues: VerificationIssue[];
+}
+
+/** Compare the current files against a stored baseline inventory. */
