@@ -25,3 +25,28 @@ export interface BaselineInventory {
   entries: InventoryEntry[];
 }
 
+export interface ScanOptions {
+  /** Directory to scan (defaults to process.cwd()). */
+  root?: string;
+  /** File extension filter (defaults to ".md"). */
+  extension?: string;
+  /** ISO timestamp override for deterministic output. */
+  generatedAt?: string;
+  /** Additional relative POSIX paths to exclude from the scan. */
+  exclude?: readonly string[];
+}
+
+const DEFAULT_EXTENSION = '.md';
+
+/** Project documentation files that are not part of the content corpus. */
+export const DEFAULT_EXCLUDES: readonly string[] = ['README.md', 'CHANGELOG.md'];
+
+export function toPosixPath(value: string): string {
+  return value.split(sep).join('/');
+}
+
+/**
+ * Heuristically detect the encoding of a raw byte buffer.
+ * BOMs take precedence, followed by NUL-byte patterns for UTF-16 and a
+ * strict UTF-8 validation pass; undecodable content is reported as binary.
+ */
