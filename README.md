@@ -18,3 +18,14 @@ data/baseline-inventory.json  基线文件清单（路径、字节数、SHA-256�
 
 - Node.js >= 22.6（使用内置 TypeScript 执行与 `node:test`，无需额外依赖）
 
+## 初始命令
+
+```bash
+# 生成 / 更新基线清单（扫描根目录全部 .md，排除 README.md 与 CHANGELOG.md）
+npm run baseline
+# 或：node scripts/generate-baseline.ts
+
+# 校验当前文件与基线是否一致
+npm run verify
+# 或：node scripts/verify-baseline.ts
+
