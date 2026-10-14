@@ -29,3 +29,24 @@ npm run baseline
 npm run verify
 # 或：node scripts/verify-baseline.ts
 
+# 运行单元测试
+npm test
+# 或：node --test tests/*.test.ts
+```
+
+## 基线清单格式
+
+`data/baseline-inventory.json` 包含 `version`、`generatedAt`、`root`、`fileCount`、`totalBytes` 与 `entries` 数组。每条记录包含：
+
+| 字段 | 说明 |
+| --- | --- |
+| `path` | 相对于仓库根目录的 POSIX 路径 |
+| `bytes` | 文件字节数 |
+| `sha256` | 原始字节的 SHA-256 十六进制摘要 |
+| `encoding` | 检测到的编码：`utf-8`、`utf-8-bom`、`utf-16le`、`utf-16be` 或 `binary` |
+
+校验命令会报告 `missing`（基线中有、磁盘上缺失）、`modified`（内容或大小变化）和 `added`（新增文件），并在发现差异时返回非零退出码。
+
+## 变更记录
+
+详见 [CHANGELOG.md](CHANGELOG.md)。
