@@ -211,3 +211,25 @@ export async function migrateCorpus(options: MigrateOptions = {}): Promise<Migra
     verified,
   };
 }
+
+/** Re-verify that every manifest entry exists at its destination with matching bytes. */
+export async function verifyCorpusManifest(root: string, manifestPath: string = DEFAULT_MANIFEST_PATH): Promise<string[]> {
+  const absoluteRoot = resolve(root);
+  const raw = await readFile(resolve(absoluteRoot, manifestPath), 'utf-8');
+  const manifest = JSON.parse(raw) as CorpusManifest;
+  if (!Array.isArray(manifest.entries)) {
+    throw new Error('Invalid corpus manifest: entries must be an array');
+  }
+  const errors: string[] = [];
+  for (const entry of manifest.entries) {
+    try {
+      const inspected = await inspectFile(absoluteRoot, entry.destination);
+      if (inspected.sha256 !== entry.sha256 || inspected.bytes !== entry.bytes) {
+        errors.push(`Checksum mismatch: ${entry.destination}`);
+      }
+    } catch {
+      errors.push(`Missing destination: ${entry.destination}`);
+    }
+  }
+  return errors;
+}
