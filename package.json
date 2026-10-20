@@ -7,7 +7,9 @@
   "scripts": {
     "baseline": "node scripts/generate-baseline.ts",
     "verify": "node scripts/verify-baseline.ts",
-    "test": "node --test tests/*.test.ts"
+    "migrate": "node scripts/migration/cli.ts",
+    "migrate:dry-run": "node scripts/migration/cli.ts --dry-run",
+    "test": "node --test tests/*.test.ts scripts/migration/*.test.ts"
   },
   "engines": {
     "node": ">=22.6.0"
