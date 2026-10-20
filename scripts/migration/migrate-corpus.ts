@@ -49,3 +49,44 @@ export interface MigrateOptions {
   /** Preview the migration without writing any files. */
   dryRun?: boolean;
 }
+
+export interface MigrationReport {
+  dryRun: boolean;
+  manifestPath: string;
+  destinationDir: string;
+  manifest: CorpusManifest;
+  copied: number;
+  verified: number;
+}
+
+/** Ensure a user-supplied relative path stays inside the workspace root. */
+export function assertInsideRoot(root: string, relativePath: string, label: string): string {
+  if (relativePath.startsWith('/') || /^[a-zA-Z]:[\\/]/.test(relativePath)) {
+    throw new Error(`${label} must be a relative path: ${relativePath}`);
+  }
+  const target = resolve(root, relativePath);
+  const rootWithSep = root.endsWith(sep) ? root : `${root}${sep}`;
+  if (target !== root && !target.startsWith(rootWithSep)) {
+    throw new Error(`${label} escapes workspace root: ${relativePath}`);
+  }
+  return target;
+}
+
+/** List root-level Markdown source files matching the configured prefix. */
+export async function discoverSourceFiles(root: string, sourcePrefix: string): Promise<string[]> {
+  if (typeof sourcePrefix !== 'string' || sourcePrefix.length === 0 || sourcePrefix.includes('/') || sourcePrefix.includes('\\')) {
+    throw new Error(`Invalid sourcePrefix: ${JSON.stringify(sourcePrefix)}`);
+  }
+  const dirents = await readdir(root, { withFileTypes: true });
+  return dirents
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        entry.name.toLowerCase().endsWith('.md') &&
+        entry.name.startsWith(sourcePrefix) &&
+        entry.name !== 'README.md' &&
+        entry.name !== 'CHANGELOG.md',
+    )
+    .map((entry) => entry.name)
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+}
