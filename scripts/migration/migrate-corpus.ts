@@ -90,3 +90,124 @@ export async function discoverSourceFiles(root: string, sourcePrefix: string): P
     .map((entry) => entry.name)
     .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
+
+/**
+ * Copy matching root-level reports into `content/corpus/` using deterministic
+ * slugs and write a manifest describing every migrated file.
+ */
+export async function migrateCorpus(options: MigrateOptions = {}): Promise<MigrationReport> {
+  const root = resolve(options.root ?? process.cwd());
+  const rootInfo = await stat(root).catch(() => null);
+  if (!rootInfo?.isDirectory()) {
+    throw new Error(`Workspace root is not an existing directory: ${root}`);
+  }
+
+  const sourcePrefix = options.sourcePrefix ?? DEFAULT_SOURCE_PREFIX;
+  const destinationDir = toPosixPath(options.destinationDir ?? DEFAULT_DESTINATION_DIR).replace(/\/+$/, '');
+  const manifestPath = toPosixPath(options.manifestPath ?? DEFAULT_MANIFEST_PATH);
+  const dryRun = options.dryRun ?? false;
+
+  assertInsideRoot(root, destinationDir, 'destinationDir');
+  assertInsideRoot(root, manifestPath, 'manifestPath');
+
+  const sources = await discoverSourceFiles(root, sourcePrefix);
+  const draft: Array<{
+    source: string;
+    buffer: Buffer;
+    bytes: number;
+    sha256: string;
+    encoding: DetectedEncoding;
+    slug: string;
+    title: string;
+  }> = [];
+
+  for (const source of sources) {
+    const inspected = await inspectFile(root, source);
+    const buffer = await readFile(resolve(root, source));
+    if (buffer.length !== inspected.bytes || sha256(buffer) !== inspected.sha256) {
+      throw new Error(`Source file changed while reading: ${source}`);
+    }
+    if (detectEncoding(buffer) !== inspected.encoding) {
+      throw new Error(`Encoding detection is inconsistent for: ${source}`);
+    }
+    const candidate = createSlugCandidate(source, buffer, inspected.encoding);
+    draft.push({
+      source,
+      buffer,
+      bytes: inspected.bytes,
+      sha256: inspected.sha256,
+      encoding: inspected.encoding,
+      slug: candidate.slug,
+      title: candidate.title,
+    });
+  }
+
+  const slugBySource = resolveSlugCollisions(draft.map(({ source, slug }) => ({ source, slug })));
+  const entries: CorpusEntry[] = draft.map((item) => {
+    const slug = slugBySource.get(item.source) ?? item.slug;
+    return {
+      source: item.source,
+      destination: `${destinationDir}/${slug}.md`,
+      slug,
+      title: item.title,
+      bytes: item.bytes,
+      sha256: item.sha256,
+      encoding: item.encoding,
+    };
+  });
+
+  const manifest: CorpusManifest = {
+    version: 1,
+    generatedAt: options.generatedAt ?? new Date().toISOString(),
+    root: '.',
+    sourcePrefix,
+    destinationDir,
+    fileCount: entries.length,
+    totalBytes: entries.reduce((sum, entry) => sum + entry.bytes, 0),
+    entries,
+  };
+
+  if (dryRun) {
+    return {
+      dryRun: true,
+      manifestPath,
+      destinationDir,
+      manifest,
+      copied: 0,
+      verified: 0,
+    };
+  }
+
+  const destinationAbsolute = assertInsideRoot(root, destinationDir, 'destinationDir');
+  await mkdir(destinationAbsolute, { recursive: true });
+
+  let verified = 0;
+  for (const [index, entry] of entries.entries()) {
+    const sourceAbsolute = assertInsideRoot(root, entry.source, 'source');
+    const targetAbsolute = assertInsideRoot(root, entry.destination, 'destination');
+    await mkdir(dirname(targetAbsolute), { recursive: true });
+    await copyFile(sourceAbsolute, targetAbsolute);
+    const copiedBuffer = await readFile(targetAbsolute);
+    if (sha256(copiedBuffer) !== entry.sha256 || copiedBuffer.length !== entry.bytes) {
+      throw new Error(`Checksum verification failed after copying ${entry.source} to ${entry.destination}`);
+    }
+    verified += 1;
+    if (index % 100 === 99) {
+      // Keep the event loop responsive on large corpora without changing output order.
+      await new Promise<void>((done) => setImmediate(done));
+    }
+  }
+
+  const manifestAbsolute = assertInsideRoot(root, manifestPath, 'manifestPath');
+  await mkdir(dirname(manifestAbsolute), { recursive: true });
+  await writeFile(manifestAbsolute, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
+
+  return {
+    dryRun: false,
+    manifestPath,
+    destinationDir,
+    manifest,
+    copied: entries.length,
+    verified,
+  };
+}
