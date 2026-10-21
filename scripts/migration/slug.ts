@@ -65,3 +65,20 @@ export function extractMarkdownHeading(text: string): string | null {
   }
   return null;
 }
+
+/** Produce a stable slug/title pair for a source Markdown file. */
+export function createSlugCandidate(sourcePath: string, buffer: Buffer, encoding: DetectedEncoding): SlugCandidate {
+  const filename = sourcePath.split('/').pop() ?? sourcePath;
+  const slug = slugifyFilename(filename);
+  if (slug.length === 0) {
+    throw new Error(`Cannot derive a non-empty slug from filename: ${sourcePath}`);
+  }
+
+  const heading = extractMarkdownHeading(decodeCorpusText(buffer, encoding));
+  const title = heading ?? cleanTitleText(filename.replace(/\.md$/i, ''));
+  if (title.length === 0) {
+    throw new Error(`Cannot derive a non-empty title from file: ${sourcePath}`);
+  }
+
+  return { slug, title };
+}
