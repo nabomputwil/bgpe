@@ -82,3 +82,25 @@ export function createSlugCandidate(sourcePath: string, buffer: Buffer, encoding
 
   return { slug, title };
 }
+
+/**
+ * Resolve slug collisions deterministically by appending a short hash of the
+ * source path to every conflicting candidate, sorted by source path.
+ */
+export function resolveSlugCollisions(candidates: Array<{ source: string; slug: string }>): Map<string, string> {
+  const counts = new Map<string, number>();
+  for (const candidate of candidates) {
+    counts.set(candidate.slug, (counts.get(candidate.slug) ?? 0) + 1);
+  }
+
+  const resolved = new Map<string, string>();
+  for (const candidate of [...candidates].sort((a, b) => (a.source < b.source ? -1 : a.source > b.source ? 1 : 0))) {
+    if ((counts.get(candidate.slug) ?? 0) === 1) {
+      resolved.set(candidate.source, candidate.slug);
+      continue;
+    }
+    const suffix = createHash('sha256').update(candidate.source).digest('hex').slice(0, 8);
+    resolved.set(candidate.source, `${candidate.slug}-${suffix}`);
+  }
+  return resolved;
+}
