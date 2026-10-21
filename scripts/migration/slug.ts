@@ -15,3 +15,25 @@ export interface SlugCandidate {
 }
 
 /** Decode raw bytes using the detected encoding, stripping any BOM. */
+export function decodeCorpusText(buffer: Buffer, encoding: DetectedEncoding): string {
+  switch (encoding) {
+    case 'utf-8':
+    case 'utf-8-bom':
+      return buffer.toString('utf8').replace(/^\ufeff/, '');
+    case 'utf-16le':
+      return (buffer[0] === 0xff && buffer[1] === 0xfe ? buffer.subarray(2) : buffer).toString('utf16le');
+    case 'utf-16be': {
+      const body = buffer[0] === 0xfe && buffer[1] === 0xff ? buffer.subarray(2) : buffer;
+      const swapped = Buffer.from(body);
+      swapped.swap16();
+      return swapped.toString('utf16le');
+    }
+    default:
+      throw new Error('Unsupported encoding for corpus migration: binary');
+  }
+}
+
+/** Remove zero-width and control characters, then collapse whitespace. */
+export function cleanTitleText(value: string): string {
+  return value.replace(INVISIBLE_CHARS, '').replace(/\s+/g, ' ').trim();
+}
