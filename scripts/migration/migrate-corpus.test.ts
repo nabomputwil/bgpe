@@ -97,3 +97,37 @@ describe('migrate-corpus.ts', () => {
     await assert.rejects(migrateCorpus({ root: join(root, 'missing') }), /not an existing directory/);
   });
 });
+
+describe('migration CLI parsing', () => {
+  it('parses all supported flags', () => {
+    const result = parseCliArgs([
+      '--dry-run',
+      '--root',
+      '/tmp/bgpe',
+      '--prefix',
+      '2026',
+      '--output-dir',
+      'content/corpus',
+      '--manifest',
+      'data/manifest.json',
+      '--generated-at',
+      '2026-10-24T00:00:00.000Z',
+    ]);
+    assert.equal(result.help, false);
+    assert.deepEqual(result.options, {
+      dryRun: true,
+      root: '/tmp/bgpe',
+      sourcePrefix: '2026',
+      destinationDir: 'content/corpus',
+      manifestPath: 'data/manifest.json',
+      generatedAt: '2026-10-24T00:00:00.000Z',
+    });
+  });
+
+  it('supports --help and rejects invalid arguments', () => {
+    assert.equal(parseCliArgs(['--help']).help, true);
+    assert.throws(() => parseCliArgs(['--unknown']), /Unknown argument/);
+    assert.throws(() => parseCliArgs(['--prefix']), /Missing value/);
+    assert.throws(() => parseCliArgs(['--generated-at', 'not-a-date']), /Invalid --generated-at/);
+  });
+});
