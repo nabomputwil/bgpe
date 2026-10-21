@@ -23,3 +23,40 @@ Options:
 `;
 
 /** Parse CLI arguments, throwing a descriptive error on invalid input. */
+export function parseCliArgs(argv: readonly string[]): CliArgs {
+  const options: MigrateOptions = {};
+  const valueFlags: Record<string, keyof MigrateOptions> = {
+    '--root': 'root',
+    '--prefix': 'sourcePrefix',
+    '--output-dir': 'destinationDir',
+    '--manifest': 'manifestPath',
+    '--generated-at': 'generatedAt',
+  };
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--help' || arg === '-h') {
+      return { options, help: true };
+    }
+    if (arg === '--dry-run') {
+      options.dryRun = true;
+      continue;
+    }
+    const key = valueFlags[arg];
+    if (key) {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith('--')) {
+        throw new Error(`Missing value for ${arg}`);
+      }
+      if (key === 'generatedAt' && Number.isNaN(Date.parse(value))) {
+        throw new Error(`Invalid --generated-at timestamp: ${value}`);
+      }
+      (options as Record<string, unknown>)[key] = value;
+      index += 1;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+
+  return { options, help: false };
+}
