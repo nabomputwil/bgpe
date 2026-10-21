@@ -37,3 +37,31 @@ export function decodeCorpusText(buffer: Buffer, encoding: DetectedEncoding): st
 export function cleanTitleText(value: string): string {
   return value.replace(INVISIBLE_CHARS, '').replace(/\s+/g, ' ').trim();
 }
+
+/**
+ * Build a deterministic, lowercase Unicode-safe slug from a Markdown filename.
+ * Invisible characters and the extension are removed, separators collapse into
+ * single hyphens, and trailing/leading hyphens are trimmed.
+ */
+export function slugifyFilename(filename: string): string {
+  const stem = cleanTitleText(filename).replace(/\.md$/i, '');
+  return stem
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(NON_SLUG_CHARS, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Extract the first Markdown ATX heading, or null when none exists. */
+export function extractMarkdownHeading(text: string): string | null {
+  for (const line of text.split(/\r\n|\n|\r/)) {
+    const match = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    if (match) {
+      const title = cleanTitleText(match[1]);
+      if (title.length > 0) {
+        return title;
+      }
+    }
+  }
+  return null;
+}
