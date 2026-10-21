@@ -60,3 +60,26 @@ export function parseCliArgs(argv: readonly string[]): CliArgs {
 
   return { options, help: false };
 }
+
+const isDirectRun = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isDirectRun) {
+  try {
+    const { options, help } = parseCliArgs(process.argv.slice(2));
+    if (help) {
+      console.log(HELP_TEXT);
+    } else {
+      const report = await migrateCorpus(options);
+      const verb = report.dryRun ? 'Dry run complete' : 'Corpus migration complete';
+      console.log(`${verb}: ${report.manifest.fileCount} file(s), ${report.manifest.totalBytes} bytes`);
+      if (report.dryRun) {
+        console.log(`Would write ${report.destinationDir}/ and ${report.manifestPath}`);
+      } else {
+        console.log(`Wrote ${report.copied} file(s) to ${report.destinationDir}/ and manifest to ${report.manifestPath}`);
+      }
+    }
+  } catch (error) {
+    console.error(`Migration failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
+}
