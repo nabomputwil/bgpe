@@ -28,3 +28,32 @@ export function daysInMonth(year: number, month: number): number {
 }
 
 /** Validate a Gregorian calendar date and return its ISO form. */
+export function validateCalendarDate(year: number, month: number, day: number, path = '<document>'): string {
+  if (year < 1000 || year > 9999) {
+    throw new DocumentValidationError('INVALID_DATE', `Date year out of supported range: ${year}`, {
+      path,
+      year,
+      month,
+      day,
+    });
+  }
+  if (month < 1 || month > 12) {
+    throw new DocumentValidationError('INVALID_DATE', `Date month out of range: ${month}`, {
+      path,
+      year,
+      month,
+      day,
+    });
+  }
+  const maxDay = daysInMonth(year, month);
+  if (day < 1 || day > maxDay) {
+    throw new DocumentValidationError('INVALID_DATE', `Date day out of range: ${year}-${month}-${day}`, {
+      path,
+      year,
+      month,
+      day,
+      maxDay,
+    });
+  }
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
