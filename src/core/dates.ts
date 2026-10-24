@@ -66,3 +66,23 @@ export function parseIsoDate(value: string, path = '<document>'): string {
   }
   return validateCalendarDate(Number(match[1]), Number(match[2]), Number(match[3]), path);
 }
+
+/**
+ * Extract a leading `YYYY-MM-DD` / `YYYY年M月D日` date prefix from a title.
+ * Returns null when the title does not start with a date-like pattern.
+ */
+export function parseDatePrefix(title: string, path = '<document>'): ParsedDatePrefix | null {
+  const match = DATE_PREFIX.exec(title);
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = validateCalendarDate(year, month, day, path);
+  return {
+    date,
+    rest: title.slice(match[0].length).trim(),
+    prefixLength: match[0].length,
+  };
+}
