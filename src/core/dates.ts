@@ -57,3 +57,12 @@ export function validateCalendarDate(year: number, month: number, day: number, p
   }
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
+
+/** Parse an ISO-like `YYYY-MM-DD` date string with strict calendar validation. */
+export function parseIsoDate(value: string, path = '<document>'): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) {
+    throw new DocumentValidationError('INVALID_DATE', `Invalid ISO date: ${value}`, { path, value });
+  }
+  return validateCalendarDate(Number(match[1]), Number(match[2]), Number(match[3]), path);
+}
