@@ -42,3 +42,51 @@ const SOURCE_SUFFIX = /--([^--]+)\.md$/i;
 const HEADING = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/;
 
 /** Decode bytes using the detected text encoding, rejecting invalid or unsupported encodings. */
+export function decodeDocument(
+  buffer: Buffer,
+  path = '<document>',
+  expectedEncoding?: DetectedEncoding,
+): { text: string; encoding: DetectedEncoding } {
+  const encoding = detectEncoding(buffer);
+  if (encoding === 'binary') {
+    throw new DocumentValidationError('ENCODING_INVALID', 'Document is not valid decodable text', {
+      path,
+      detected: encoding,
+      expected: expectedEncoding ?? null,
+    });
+  }
+  if (expectedEncoding !== undefined && encoding !== expectedEncoding) {
+    throw new DocumentValidationError('ENCODING_INVALID', 'Document encoding does not match expectation', {
+      path,
+      detected: encoding,
+      expected: expectedEncoding,
+    });
+  }
+  switch (encoding) {
+    case 'utf-8':
+      return { text: buffer.toString('utf8'), encoding };
+    case 'utf-8-bom':
+      return { text: buffer.toString('utf8').replace(/^\ufeff/, ''), encoding };
+    case 'utf-16le':
+      return {
+        text: (buffer[0] === 0xff && buffer[1] === 0xfe ? buffer.subarray(2) : buffer).toString('utf16le'),
+        encoding,
+      };
+    case 'utf-16be': {
+      const body = buffer[0] === 0xfe && buffer[1] === 0xff ? buffer.subarray(2) : buffer;
+      const swapped = Buffer.from(body);
+      if (swapped.length % 2 !== 0) {
+        throw new DocumentValidationError('ENCODING_INVALID', 'UTF-16BE byte length is odd', { path });
+      }
+      swapped.swap16();
+      return { text: swapped.toString('utf16le'), encoding };
+    }
+    default:
+      throw new DocumentValidationError('UNSUPPORTED_ENCODING', `Unsupported encoding: ${encoding}`, {
+        path,
+        detected: encoding,
+      });
+  }
+}
+
+/** Extract the trailing `--来源` suffix from a Markdown filename. */
