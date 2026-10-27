@@ -135,3 +135,29 @@ export function deriveDocumentId(path: string): string {
 }
 
 /** Validate metadata fields supplied via front matter. */
+export function validateMetadata(frontMatter: FrontMatter | null, path: string): void {
+  if (!frontMatter) {
+    return;
+  }
+  const { fields } = frontMatter;
+  for (const key of Object.keys(fields)) {
+    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key)) {
+      throw new DocumentValidationError('INVALID_METADATA', `Invalid metadata key: ${key}`, { path, key });
+    }
+  }
+  if (fields['date'] !== undefined) {
+    const value = fields['date'];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      throw new DocumentValidationError('INVALID_DATE', `Invalid front matter date: ${value}`, {
+        path,
+        value,
+      });
+    }
+    validateCalendarDate(Number(value.slice(0, 4)), Number(value.slice(5, 7)), Number(value.slice(8, 10)), path);
+  }
+  if (fields['id'] !== undefined && fields['id'].trim().length === 0) {
+    throw new DocumentValidationError('INVALID_METADATA', 'Front matter id must not be empty', { path, key: 'id' });
+  }
+}
+
+/** Parse a Markdown document from raw bytes into structured metadata and body. */
