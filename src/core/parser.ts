@@ -90,3 +90,48 @@ export function decodeDocument(
 }
 
 /** Extract the trailing `--来源` suffix from a Markdown filename. */
+export function parseSourceSuffix(filename: string): string | null {
+  const match = SOURCE_SUFFIX.exec(stripHiddenCharacters(filename));
+  if (!match) {
+    return null;
+  }
+  const source = cleanText(match[1]);
+  return source.length > 0 ? source : null;
+}
+
+/** Extract the first ATX heading from a Markdown body (ignoring fenced code blocks). */
+export function extractHeading(body: string): { title: string; line: number } | null {
+  let inFence = false;
+  const lines = body.split(/\r\n|\n|\r/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^\s{0,3}(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) {
+      continue;
+    }
+    const match = HEADING.exec(line);
+    if (match) {
+      const title = cleanText(match[1]);
+      if (title.length > 0) {
+        return { title, line: index + 1 };
+      }
+    }
+  }
+  return null;
+}
+
+/** Derive a stable document identifier from a filename stem. */
+export function deriveDocumentId(path: string): string {
+  const filename = path.split('/').pop() ?? path;
+  const stem = stripHiddenCharacters(filename).replace(/\.md$/i, '');
+  return stem
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Validate metadata fields supplied via front matter. */
