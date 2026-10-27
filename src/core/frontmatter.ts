@@ -85,3 +85,13 @@ export function parseFrontMatter(text: string, path = '<document>'): FrontMatter
     bodyStartLine,
   };
 }
+
+/** Serialize front matter fields back into a canonical `---` block. */
+export function serializeFrontMatter(fields: Record<string, string>): string {
+  const entries = Object.entries(fields);
+  if (entries.length === 0) {
+    return '';
+  }
+  const lines = ['---', ...entries.map(([key, value]) => `${key}: ${value}`), '---'];
+  return `${lines.join('\n')}\n`;
+}
