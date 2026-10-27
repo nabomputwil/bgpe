@@ -16,3 +16,9 @@ export interface FrontMatterParseResult {
 }
 
 const DELIMITER = /^---[ \t]*$/;
+
+/**
+ * Split a leading YAML-style front matter block (`---` ... `---`) from the body.
+ * Only simple `key: value` pairs are supported; lists, nested mappings and
+ * unclosed or malformed blocks raise `INVALID_FRONTMATTER`.
+ */
