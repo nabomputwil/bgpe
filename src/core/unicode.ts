@@ -9,3 +9,19 @@ export const HIDDEN_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009
 
 export type HiddenCharacterKind = 'bom' | 'zero-width' | 'bidi' | 'control' | 'soft-hyphen' | 'invisible';
 
+export interface HiddenCharacter {
+  /** The offending character. */
+  char: string;
+  /** Unicode code point in hexadecimal form, e.g. "U+FEFF". */
+  codePoint: string;
+  /** 0-based code-unit index in the scanned string. */
+  index: number;
+  /** 1-based line number. */
+  line: number;
+  /** 1-based column number. */
+  column: number;
+  /** Classification of the invisible character. */
+  kind: HiddenCharacterKind;
+}
+
+/** Classify a hidden Unicode character for diagnostics. */
