@@ -161,3 +161,80 @@ export function validateMetadata(frontMatter: FrontMatter | null, path: string):
 }
 
 /** Parse a Markdown document from raw bytes into structured metadata and body. */
+export function parseDocument(buffer: Buffer, options: ParseOptions = {}): ParsedDocument {
+  const path = options.path ?? '<document>';
+  if (buffer.length === 0 || buffer.toString('utf8').trim().length === 0) {
+    throw new DocumentValidationError('DOCUMENT_EMPTY', 'Document is empty', { path, bytes: buffer.length });
+  }
+
+  const { text, encoding } = decodeDocument(buffer, path, options.expectedEncoding);
+  if (encoding === 'utf-8-bom' && !options.allowBom) {
+    throw new DocumentValidationError('BOM_PRESENT', 'Document contains a UTF-8 BOM', { path, codePoint: 'U+FEFF' });
+  }
+  if (text.trim().length === 0) {
+    throw new DocumentValidationError('DOCUMENT_EMPTY', 'Document has no content', { path, bytes: buffer.length });
+  }
+
+  if (!options.allowHiddenCharacters) {
+    const hidden = findHiddenCharacters(text);
+    if (hidden.length > 0) {
+      const first = hidden[0];
+      throw new DocumentValidationError('HIDDEN_CHARACTER', `Hidden character ${first.codePoint} found in document`, {
+        path,
+        line: first.line,
+        column: first.column,
+        codePoint: first.codePoint,
+        kind: first.kind,
+        count: hidden.length,
+      });
+    }
+  }
+
+  const { frontMatter, body } = parseFrontMatter(text, path);
+  validateMetadata(frontMatter, path);
+
+  if (body.trim().length === 0) {
+    throw new DocumentValidationError('DOCUMENT_EMPTY', 'Document body is empty', { path, bytes: buffer.length });
+  }
+
+  const filename = path.split('/').pop() ?? path;
+  const stem = stripHiddenCharacters(filename).replace(/\.md$/i, '');
+  const source = parseSourceSuffix(filename);
+  const heading = extractHeading(body);
+  const fmTitle = frontMatter?.fields['title'];
+  const title = cleanText(fmTitle ?? heading?.title ?? stem);
+  if (title.length === 0) {
+    throw new DocumentValidationError('INVALID_METADATA', 'Unable to derive a non-empty document title', { path });
+  }
+
+  const rawDate = frontMatter?.fields['date'] ?? null;
+  const datePrefix = parseDatePrefix(title, path);
+  const date = rawDate ?? datePrefix?.date ?? null;
+
+  const fmId = frontMatter?.fields['id'];
+  const id = fmId ? cleanText(fmId) : deriveDocumentId(path);
+  if (id.length === 0) {
+    throw new DocumentValidationError('INVALID_FILENAME', 'Unable to derive a non-empty document ID', { path });
+  }
+
+  return {
+    path,
+    id,
+    title,
+    date,
+    datePrefix,
+    source,
+    frontMatter,
+    body,
+    encoding,
+    bytes: buffer.length,
+  };
+}
+
+/** Parse a Markdown document from a UTF-8 string (mainly for tests and in-memory use). */
+export function parseDocumentText(text: string, options: ParseOptions = {}): ParsedDocument {
+  return parseDocument(Buffer.from(text, 'utf8'), options);
+}
+
+/** Re-export of front matter serialization for round-tripping parsed metadata. */
+export { serializeFrontMatter };
