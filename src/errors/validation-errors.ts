@@ -28,3 +28,44 @@ export interface ValidationErrorDetails {
   /** Additional structured context such as code points or conflicting paths. */
   [key: string]: unknown;
 }
+
+/** Base class for all corpus parsing and metadata validation failures. */
+export class DocumentValidationError extends Error {
+  readonly code: ValidationErrorCode;
+  readonly path: string;
+  readonly line?: number;
+  readonly column?: number;
+  readonly details: Readonly<Record<string, unknown>>;
+
+  constructor(code: ValidationErrorCode, message: string, details: ValidationErrorDetails) {
+    super(message);
+    this.name = 'DocumentValidationError';
+    this.code = code;
+    this.path = details.path;
+    this.line = details.line;
+    this.column = details.column;
+    const { path: _path, line: _line, column: _column, ...rest } = details;
+    this.details = Object.freeze(rest);
+  }
+
+  /** JSON-serializable representation suitable for CLI and manifest reporting. */
+  toJSON(): {
+    name: string;
+    code: ValidationErrorCode;
+    message: string;
+    path: string;
+    line?: number;
+    column?: number;
+    details: Readonly<Record<string, unknown>>;
+  } {
+    return {
+      name: this.name,
+      code: this.code,
+      message: this.message,
+      path: this.path,
+      ...(this.line === undefined ? {} : { line: this.line }),
+      ...(this.column === undefined ? {} : { column: this.column }),
+      details: this.details,
+    };
+  }
+}
