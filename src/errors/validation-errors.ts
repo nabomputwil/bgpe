@@ -69,3 +69,8 @@ export class DocumentValidationError extends Error {
     };
   }
 }
+
+/** Type guard for identifying typed validation errors safely. */
+export function isDocumentValidationError(value: unknown): value is DocumentValidationError {
+  return value instanceof DocumentValidationError;
+}
