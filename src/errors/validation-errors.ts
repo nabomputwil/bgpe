@@ -15,3 +15,16 @@ export const VALIDATION_ERROR_CODES = [
   'INVALID_FRONTMATTER',
   'INVALID_METADATA',
 ] as const;
+
+export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];
+
+export interface ValidationErrorDetails {
+  /** Source path (POSIX relative path or synthetic test path). */
+  path: string;
+  /** Optional 1-based line number where the issue was found. */
+  line?: number;
+  /** Optional 1-based column number where the issue was found. */
+  column?: number;
+  /** Additional structured context such as code points or conflicting paths. */
+  [key: string]: unknown;
+}
