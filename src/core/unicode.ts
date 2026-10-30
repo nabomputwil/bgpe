@@ -49,3 +49,26 @@ export function classifyHiddenCharacter(char: string): HiddenCharacterKind {
 export function isStructuralWhitespace(char: string): boolean {
   return char.length === 1 && STRUCTURAL_WHITESPACE.has(char.charCodeAt(0));
 }
+
+export function findHiddenCharacters(text: string): HiddenCharacter[] {
+  const results: HiddenCharacter[] = [];
+  const pattern = new RegExp(HIDDEN_CHARS.source, 'g');
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const index = match.index;
+    const before = text.slice(0, index);
+    const lines = before.split(/\r\n|\n|\r/);
+    const line = lines.length;
+    const column = lines[lines.length - 1].length + 1;
+    const char = match[0];
+    results.push({
+      char,
+      codePoint: `U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}`,
+      index,
+      line,
+      column,
+      kind: classifyHiddenCharacter(char),
+    });
+  }
+  return results;
+}
