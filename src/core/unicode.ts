@@ -72,3 +72,13 @@ export function findHiddenCharacters(text: string): HiddenCharacter[] {
   }
   return results;
 }
+
+/** Remove all hidden characters (except structural whitespace) from a string. */
+export function stripHiddenCharacters(text: string): string {
+  return text.replace(HIDDEN_CHARS, '');
+}
+
+/** Remove hidden characters and collapse whitespace for display text. */
+export function cleanText(value: string): string {
+  return stripHiddenCharacters(value).replace(/\s+/g, ' ').trim();
+}
