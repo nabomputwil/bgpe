@@ -25,3 +25,27 @@ export interface HiddenCharacter {
 }
 
 /** Classify a hidden Unicode character for diagnostics. */
+export function classifyHiddenCharacter(char: string): HiddenCharacterKind {
+  const code = char.codePointAt(0) ?? 0;
+  if (code === 0xfeff) {
+    return 'bom';
+  }
+  if (code === 0x00ad) {
+    return 'soft-hyphen';
+  }
+  if ((code >= 0x202a && code <= 0x202e) || code === 0x061c || (code >= 0x2066 && code <= 0x2069)) {
+    return 'bidi';
+  }
+  if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) {
+    return 'control';
+  }
+  if ((code >= 0x200b && code <= 0x200f) || code === 0x034f || (code >= 0x2060 && code <= 0x206f)) {
+    return 'zero-width';
+  }
+  return 'invisible';
+}
+
+/** Locate every hidden character together with its line/column position. */
+export function isStructuralWhitespace(char: string): boolean {
+  return char.length === 1 && STRUCTURAL_WHITESPACE.has(char.charCodeAt(0));
+}
