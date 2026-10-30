@@ -62,3 +62,19 @@ export function assertUniqueIds(documents: readonly ParsedDocument[]): Map<strin
   }
   return byId;
 }
+
+/** Validate one document; parses bytes, checks metadata and encoding. */
+export function validateDocument(buffer: Buffer, options: ValidateOptions = {}): ParsedDocument {
+  return parseDocument(buffer, options);
+}
+
+/** Validate a document read from disk. */
+export async function validateDocumentFile(root: string, relativePath: string, options: ValidateOptions = {}): Promise<ParsedDocument> {
+  const buffer = await readFile(resolve(root, relativePath));
+  return parseDocument(buffer, { ...options, path: relativePath });
+}
+
+/**
+ * Validate a collection of raw documents, checking per-document constraints and
+ * global ID uniqueness. Throws the first typed error unless `collectAll` is set.
+ */
