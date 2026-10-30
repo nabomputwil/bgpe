@@ -78,3 +78,52 @@ export async function validateDocumentFile(root: string, relativePath: string, o
  * Validate a collection of raw documents, checking per-document constraints and
  * global ID uniqueness. Throws the first typed error unless `collectAll` is set.
  */
+export function validateDocuments(
+  inputs: ReadonlyArray<{ path: string; buffer: Buffer }>,
+  options: ValidateOptions = {},
+): ValidationResult {
+  const documents: ParsedDocument[] = [];
+  const issues: ValidationIssue[] = [];
+
+  for (const input of inputs) {
+    try {
+      documents.push(parseDocument(input.buffer, { ...options, path: input.path }));
+    } catch (error) {
+      const issue = toValidationIssue(error, input.path);
+      if (!options.collectAll) {
+        if (isDocumentValidationError(error)) {
+          throw error;
+        }
+        throw new DocumentValidationError(issue.code, issue.message, { path: input.path });
+      }
+      issues.push(issue);
+    }
+  }
+
+  if (!options.allowDuplicateIds) {
+    const seen = new Map<string, ParsedDocument>();
+    for (const document of documents) {
+      const existing = seen.get(document.id);
+      if (existing) {
+        const duplicate = {
+          code: 'DUPLICATE_ID' as const,
+          message: `Duplicate document ID: ${document.id}`,
+          path: document.path,
+          details: { id: document.id, firstPath: existing.path },
+        };
+        if (!options.collectAll) {
+          throw new DocumentValidationError('DUPLICATE_ID', duplicate.message, {
+            path: document.path,
+            id: document.id,
+            firstPath: existing.path,
+          });
+        }
+        issues.push(duplicate);
+      } else {
+        seen.set(document.id, document);
+      }
+    }
+  }
+
+  return { documents, issues, valid: issues.length === 0 };
+}
