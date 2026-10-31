@@ -127,3 +127,20 @@ export function validateDocuments(
 
   return { documents, issues, valid: issues.length === 0 };
 }
+
+/** Validate a set of files on disk using the same rules as `validateDocuments`. */
+export async function validateDocumentFiles(
+  root: string,
+  relativePaths: readonly string[],
+  options: ValidateOptions = {},
+): Promise<ValidationResult> {
+  const inputs = await Promise.all(
+    relativePaths.map(async (path) => ({ path, buffer: await readFile(resolve(root, path)) })),
+  );
+  return validateDocuments(inputs, options);
+}
+
+/** Inspect raw buffer encodings without raising typed parse errors. */
+export function inspectEncodings(inputs: ReadonlyArray<{ path: string; buffer: Buffer }>): Array<{ path: string; encoding: string }> {
+  return inputs.map(({ path, buffer }) => ({ path, encoding: detectEncoding(buffer) }));
+}
