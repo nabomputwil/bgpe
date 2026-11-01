@@ -14,6 +14,9 @@ export const VALIDATION_ERROR_CODES = [
   'INVALID_FILENAME',
   'INVALID_FRONTMATTER',
   'INVALID_METADATA',
+  'DUPLICATE_CONTENT',
+  'IO_FAILURE',
+  'INTERNAL_ERROR',
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];
