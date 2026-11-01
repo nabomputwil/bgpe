@@ -50,3 +50,29 @@ export interface DocumentOutcome {
 }
 
 /** Full, repeatable report produced by a pipeline run. */
+export interface PipelineReport {
+  version: number;
+  generatedAt: string;
+  root: string;
+  /** True when no files were written (preview mode). */
+  dryRun: boolean;
+  /** True only when every discovered document was accepted and outputs were written. */
+  ok: boolean;
+  /** Exit code the CLI should return for this report. */
+  exitCode: ExitCode;
+  counts: {
+    discovered: number;
+    accepted: number;
+    quarantined: number;
+    skipped: number;
+    unchanged: number;
+    written: number;
+    issues: number;
+  };
+  /** Absolute-path-free, sorted outcomes for every discovered document. */
+  outcomes: DocumentOutcome[];
+  /** All validation issues across all documents, sorted by path and code. */
+  issues: ValidationIssue[];
+}
+
+/** Options controlling a pipeline execution. */
