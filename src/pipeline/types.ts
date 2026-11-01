@@ -30,3 +30,23 @@ export interface PipelineLogEntry {
 }
 
 /** Outcome of processing exactly one source document. */
+export interface DocumentOutcome {
+  /** POSIX path of the source file relative to the workspace root. */
+  path: string;
+  /** `accepted` documents were processed; `quarantined` documents were isolated. */
+  status: 'accepted' | 'quarantined' | 'skipped';
+  /** Size of the source file in bytes. */
+  bytes: number;
+  /** SHA-256 of the source bytes. */
+  sha256: string;
+  /** Deterministic destination path when accepted, else null. */
+  destination: string | null;
+  /** Deterministic quarantine path when quarantined, else null. */
+  quarantinePath: string | null;
+  /** Validation issues attached to this document (empty when accepted). */
+  issues: ValidationIssue[];
+  /** True when an identical accepted/quarantined output already existed. */
+  unchanged: boolean;
+}
+
+/** Full, repeatable report produced by a pipeline run. */
