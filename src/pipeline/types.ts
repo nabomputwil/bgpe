@@ -76,3 +76,25 @@ export interface PipelineReport {
 }
 
 /** Options controlling a pipeline execution. */
+export interface PipelineOptions {
+  /** Workspace root (default: process.cwd()). */
+  root?: string;
+  /** Source directory relative to root (default: 'content/corpus'). */
+  sourceDir?: string;
+  /** Destination directory for accepted documents relative to root (default: 'content/processed'). */
+  destinationDir?: string;
+  /** Quarantine directory for invalid documents relative to root (default: 'content/quarantine'). */
+  quarantineDir?: string;
+  /** Report output directory relative to root (default: 'data/reports'). */
+  reportsDir?: string;
+  /** Only process `.md` files whose basename starts with this prefix (default: ''). */
+  sourcePrefix?: string;
+  /** Fixed ISO timestamp for deterministic reports and logs. */
+  generatedAt?: string;
+  /** Preview work without writing files, reports or logs. */
+  dryRun?: boolean;
+  /** Collect structured log entries in memory (default true). */
+  collectLogs?: boolean;
+  /** Do not write structured JSON-lines log files (default false). */
+  disableLogFile?: boolean;
+}
