@@ -18,3 +18,15 @@ export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES];
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 /** One structured log event emitted during a pipeline run. */
+export interface PipelineLogEntry {
+  /** Fixed ISO-8601 timestamp (injectable for deterministic output). */
+  timestamp: string;
+  level: LogLevel;
+  /** Machine-readable event name, e.g. `document.accepted`. */
+  event: string;
+  message: string;
+  /** Contextual fields such as path, code, counters or durations. */
+  [key: string]: unknown;
+}
+
+/** Outcome of processing exactly one source document. */
