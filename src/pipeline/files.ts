@@ -24,3 +24,24 @@ export function normalizeRelativePath(value: string, label: string): string {
   }
   return posix;
 }
+
+/**
+ * Write bytes only when the target does not already contain the exact same bytes.
+ * Returns true when a write occurred, false when the existing file was unchanged.
+ */
+export async function writeIfChanged(absolutePath: string, content: Buffer | string): Promise<boolean> {
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
+  const digest = sha256(bytes);
+  const existing = await readFile(absolutePath).catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+      return null;
+    }
+    throw error;
+  });
+  if (existing !== null && existing.length === bytes.length && sha256(existing) === digest) {
+    return false;
+  }
+  await mkdir(dirname(absolutePath), { recursive: true });
+  await writeFile(absolutePath, bytes);
+  return true;
+}
