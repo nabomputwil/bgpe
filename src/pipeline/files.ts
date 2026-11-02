@@ -15,3 +15,12 @@ export function resolveInsideRoot(root: string, relativePath: string, label: str
   }
   return target;
 }
+
+/** Normalize a POSIX relative path and reject traversal segments. */
+export function normalizeRelativePath(value: string, label: string): string {
+  const posix = value.split(sep).join('/');
+  if (posix.split('/').some((segment) => segment === '..' || segment === '.' || segment.length === 0)) {
+    throw new Error(`${label} contains an invalid path segment: ${value}`);
+  }
+  return posix;
+}
