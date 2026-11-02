@@ -45,3 +45,13 @@ export async function writeIfChanged(absolutePath: string, content: Buffer | str
   await writeFile(absolutePath, bytes);
   return true;
 }
+
+/** Write deterministic JSON text with a trailing newline only if content changed. */
+export async function writeJsonIfChanged(absolutePath: string, value: unknown): Promise<boolean> {
+  return writeIfChanged(absolutePath, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+/** Compute a POSIX relative path from `root` to `absolutePath`. */
+export function relativeToRoot(root: string, absolutePath: string): string {
+  return relative(resolve(root), absolutePath).split(sep).join('/');
+}
