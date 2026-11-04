@@ -84,3 +84,28 @@ export async function discoverMarkdownFiles(
   await walk(base);
   return paths.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 }
+
+/** Sort validation issues deterministically by path, code, line and message. */
+export function sortIssues(issues: readonly ValidationIssue[]): ValidationIssue[] {
+  return [...issues].sort((a, b) => {
+    const keys = [a.path, a.code, String(a.line ?? ''), a.message];
+    const other = [b.path, b.code, String(b.line ?? ''), b.message];
+    for (let i = 0; i < keys.length; i += 1) {
+      if (keys[i] < other[i]) return -1;
+      if (keys[i] > other[i]) return 1;
+    }
+    return 0;
+  });
+}
+
+function makeIssue(code: ValidationIssue['code'], message: string, path: string, details: Record<string, unknown> = {}): ValidationIssue {
+  return { code, message, path, details };
+}
+
+/**
+ * Execute an idempotent, per-document isolated validation and processing batch.
+ *
+ * Every document is validated independently; invalid documents are isolated in
+ * the quarantine directory instead of aborting the batch. Identical outputs are
+ * not rewritten, and JSON reports/logs are regenerated deterministically.
+ */
