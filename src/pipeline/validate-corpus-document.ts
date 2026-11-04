@@ -19,3 +19,23 @@ export interface DocumentInspection {
   id: string | null;
 }
 
+function pushIssue(
+  issues: ValidationIssue[],
+  code: ValidationErrorCode,
+  message: string,
+  path: string,
+  details: Record<string, unknown> = {},
+  line?: number,
+  column?: number,
+): void {
+  issues.push({
+    code,
+    message,
+    path,
+    ...(line === undefined ? {} : { line }),
+    ...(column === undefined ? {} : { column }),
+    details,
+  });
+}
+
+/** Collect every validation issue for one raw document without aborting on the first failure. */
