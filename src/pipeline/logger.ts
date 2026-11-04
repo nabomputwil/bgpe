@@ -73,3 +73,15 @@ export class PipelineLogger {
     return `${this.entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`;
   }
 }
+
+/** Write structured log events to a JSON-lines file (creates parent directories). */
+export async function writeLogFile(absolutePath: string, logger: PipelineLogger): Promise<boolean> {
+  const content = logger.toJSONLines();
+  const existing = await import('node:fs/promises').then((fs) => fs.readFile(absolutePath, 'utf-8').catch(() => null));
+  if (existing === content) {
+    return false;
+  }
+  await mkdir(dirname(resolve(absolutePath)), { recursive: true });
+  await writeFile(absolutePath, content, 'utf-8');
+  return true;
+}
