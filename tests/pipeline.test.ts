@@ -216,3 +216,38 @@ describe('runPipeline', () => {
     assert.equal(await readFile(join(tempRoot, 'data/reports/pipeline.log.jsonl')).catch(() => null), null);
   });
 });
+
+describe('pipeline CLI', () => {
+  it('parses arguments and rejects invalid ones', () => {
+    const parsed = parsePipelineArgs(['--dry-run', '--root', 'abc', '--generated-at', FIXED_TIME]);
+    assert.equal(parsed.options.dryRun, true);
+    assert.equal(parsed.options.root, 'abc');
+    assert.equal(parsed.help, false);
+    assert.equal(parsePipelineArgs(['--help']).help, true);
+    assert.ok(PIPELINE_HELP.includes('Exit codes'));
+    assert.throws(() => parsePipelineArgs(['--unknown']), /Unknown argument/);
+    assert.throws(() => parsePipelineArgs(['--root']), /Missing value/);
+    assert.throws(() => parsePipelineArgs(['--generated-at', 'not-a-date']), /Invalid --generated-at/);
+  });
+
+  it('returns explicit exit codes for help, usage errors, success and partial failure', async () => {
+    const logs: string[] = [];
+    const errors: string[] = [];
+    const origLog = console.log;
+    const origErr = console.error;
+    console.log = (...args: unknown[]) => { logs.push(args.join(' ')); };
+    console.error = (...args: unknown[]) => { errors.push(args.join(' ')); };
+    try {
+      assert.equal(await executePipelineCli(['--help']), EXIT_CODES.OK);
+      assert.equal(await executePipelineCli(['--bogus']), EXIT_CODES.USAGE_ERROR);
+      await put(tempRoot, 'content/corpus/a.md', '# A\n\nBody.\n');
+      assert.equal(await executePipelineCli(['--root', tempRoot, '--generated-at', FIXED_TIME]), EXIT_CODES.OK);
+      await put(tempRoot, 'content/corpus/b.md', '\ufeff# B\n\nBody.\n');
+      assert.equal(await executePipelineCli(['--root', tempRoot, '--generated-at', FIXED_TIME]), EXIT_CODES.PARTIAL_FAILURE);
+      assert.ok(errors.some((line) => line.includes('Quarantined 1 document')));
+    } finally {
+      console.log = origLog;
+      console.error = origErr;
+    }
+  });
+});
