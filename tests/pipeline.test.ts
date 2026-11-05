@@ -92,3 +92,127 @@ describe('pipeline helpers', () => {
     assert.equal(path, `content/quarantine/${'a'.repeat(12)}/content/corpus/a.md`);
   });
 });
+
+describe('runPipeline', () => {
+  it('isolates invalid documents without aborting the batch and writes reports', async () => {
+    await put(tempRoot, 'content/corpus/01-good.md', '# Good\n\nValid body.\n');
+    await put(tempRoot, 'content/corpus/02-bom.md', '\ufeff# BOM\n\nBody.\n');
+    await put(tempRoot, 'content/corpus/03-empty.md', '');
+    await put(tempRoot, 'content/corpus/04-hidden.md', '# Hidden\u200b\n\nBody.\n');
+
+    const result = await runPipeline({ root: tempRoot, generatedAt: FIXED_TIME });
+
+    assert.equal(result.report.counts.discovered, 4);
+    assert.equal(result.report.counts.accepted, 1);
+    assert.equal(result.report.counts.quarantined, 3);
+    assert.equal(result.report.ok, false);
+    assert.equal(result.report.exitCode, EXIT_CODES.PARTIAL_FAILURE);
+    assert.equal(result.report.counts.written, 4);
+    assert.equal(result.reportWritten, true);
+    assert.equal(result.errorReportWritten, true);
+    assert.equal(result.logWritten, true);
+
+    const accepted = result.report.outcomes.find((o) => o.path.endsWith('01-good.md'));
+    assert.equal(accepted?.status, 'accepted');
+    assert.equal(accepted?.destination, 'content/processed/content/corpus/01-good.md');
+    assert.ok(await readFile(join(tempRoot, accepted!.destination!), 'utf8'));
+
+    for (const outcome of result.report.outcomes.filter((o) => o.status === 'quarantined')) {
+      assert.ok(outcome.quarantinePath);
+      assert.ok(await readFile(join(tempRoot, outcome.quarantinePath!), 'utf8'));
+      assert.ok(outcome.issues.length > 0);
+    }
+
+    const report = await readJson(tempRoot, 'data/reports/pipeline-report.json');
+    const errors = await readJson(tempRoot, 'data/reports/pipeline-errors.json');
+    assert.deepEqual(report, result.report);
+    assert.equal(errors.totalIssues, result.report.counts.issues);
+    assert.equal(errors.quarantinedDocuments.length, 3);
+    const logs = (await readFile(join(tempRoot, 'data/reports/pipeline.log.jsonl'), 'utf8')).trim().split('\n').map(JSON.parse);
+    assert.ok(logs.some((entry) => entry.event === 'document.accepted'));
+    assert.ok(logs.some((entry) => entry.event === 'document.quarantined'));
+    assert.ok(logs.every((entry) => entry.timestamp === FIXED_TIME));
+  });
+
+  it('is idempotent: a second run rewrites no files and produces identical reports', async () => {
+    await put(tempRoot, 'content/corpus/a.md', '# A\n\nAlpha.\n');
+    await put(tempRoot, 'content/corpus/b.md', '\ufeff# B\n\nBeta.\n');
+
+    const first = await runPipeline({ root: tempRoot, generatedAt: FIXED_TIME });
+    const firstReport = await readFile(join(tempRoot, 'data/reports/pipeline-report.json'), 'utf8');
+    const firstErrors = await readFile(join(tempRoot, 'data/reports/pipeline-errors.json'), 'utf8');
+    const firstLog = await readFile(join(tempRoot, 'data/reports/pipeline.log.jsonl'), 'utf8');
+
+    const second = await runPipeline({ root: tempRoot, generatedAt: FIXED_TIME });
+    assert.equal(first.report.counts.written, 2);
+    assert.equal(second.report.counts.written, 0);
+    assert.equal(second.report.counts.unchanged, 2);
+    assert.equal(second.reportWritten, false);
+    assert.equal(second.errorReportWritten, false);
+    assert.equal(second.logWritten, false);
+    assert.equal(await readFile(join(tempRoot, 'data/reports/pipeline-report.json'), 'utf8'), firstReport);
+    assert.equal(await readFile(join(tempRoot, 'data/reports/pipeline-errors.json'), 'utf8'), firstErrors);
+    assert.equal(await readFile(join(tempRoot, 'data/reports/pipeline.log.jsonl'), 'utf8'), firstLog);
+    assert.deepEqual(second.report, first.report);
+  });
+
+  it('returns OK when every document is valid', async () => {
+    await put(tempRoot, 'content/corpus/a.md', '# A\n\nBody.\n');
+    await put(tempRoot, 'content/corpus/nested/b.md', '# B\n\nBody.\n');
+    const result = await runPipeline({ root: tempRoot, generatedAt: FIXED_TIME });
+    assert.equal(result.report.counts.discovered, 2);
+    assert.equal(result.report.counts.accepted, 2);
+    assert.equal(result.report.counts.quarantined, 0);
+    assert.equal(result.report.exitCode, EXIT_CODES.OK);
+    assert.equal(result.report.ok, true);
+  });
+
+  it('detects duplicate IDs and duplicate content across documents', async () => {
+    const body = '# Same\n\nIdentical body.\n';
+    await put(tempRoot, 'content/corpus/a.md', body);
+    await put(tempRoot, 'content/corpus/b.md', body);
+    await put(tempRoot, 'content/corpus/c.md', '---\nid: same\ntitle: C\n---\n# C\n\nBody C.\n');
+    const result = await runPipeline({ root: tempRoot, generatedAt: FIXED_TIME });
+    const codes = result.report.issues.map((i) => i.code);
+    assert.ok(codes.includes('DUPLICATE_CONTENT'));
+    assert.ok(codes.includes('DUPLICATE_ID'));
+    assert.equal(result.report.counts.quarantined, 3);
+  });
+
+  it('dry-run previews without writing any files', async () => {
+    await put(tempRoot, 'content/corpus/a.md', '# A\n\nBody.\n');
+    await put(tempRoot, 'content/corpus/b.md', '\ufeff# B\n\nBody.\n');
+    const result = await runPipeline({ root: tempRoot, dryRun: true, generatedAt: FIXED_TIME });
+    assert.equal(result.report.counts.written, 0);
+    assert.equal(result.report.counts.accepted, 1);
+    assert.equal(result.report.counts.quarantined, 1);
+    assert.equal(result.report.exitCode, EXIT_CODES.OK);
+    assert.deepEqual(await readdir(join(tempRoot, 'content')), ['corpus']);
+  });
+
+  it('handles empty or missing source directories gracefully', async () => {
+    const result = await runPipeline({ root: tempRoot, generatedAt: FIXED_TIME });
+    assert.equal(result.report.counts.discovered, 0);
+    assert.equal(result.report.exitCode, EXIT_CODES.OK);
+    assert.equal(result.reportWritten, true);
+  });
+
+  it('rejects unsafe directory options and nonexistent roots', async () => {
+    await assert.rejects(runPipeline({ root: tempRoot, quarantineDir: '../outside' }), /escapes workspace root/);
+    await assert.rejects(runPipeline({ root: join(tempRoot, 'missing') }), /not an existing directory/);
+  });
+
+  it('respects sourcePrefix and disableLogFile options', async () => {
+    await put(tempRoot, 'content/corpus/keep.md', '# Keep\n\nBody.\n');
+    await put(tempRoot, 'content/corpus/skip.md', '\ufeff# Skip\n\nBody.\n');
+    const result = await runPipeline({
+      root: tempRoot,
+      sourcePrefix: 'keep',
+      disableLogFile: true,
+      generatedAt: FIXED_TIME,
+    });
+    assert.equal(result.report.counts.discovered, 1);
+    assert.equal(result.logWritten, false);
+    assert.equal(await readFile(join(tempRoot, 'data/reports/pipeline.log.jsonl')).catch(() => null), null);
+  });
+});
