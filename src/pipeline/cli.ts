@@ -125,3 +125,9 @@ export async function executePipelineCli(argv: readonly string[]): Promise<ExitC
     return EXIT_CODES.FATAL_ERROR;
   }
 }
+
+const isDirectRun = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isDirectRun) {
+  process.exitCode = await executePipelineCli(process.argv.slice(2));
+}
