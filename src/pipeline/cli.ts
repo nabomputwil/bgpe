@@ -85,3 +85,43 @@ export function parsePipelineArgs(argv: readonly string[]): PipelineCliArgs {
   }
   return { options, help: false };
 }
+
+/** Run the pipeline CLI and return the process exit code without terminating the process. */
+export async function executePipelineCli(argv: readonly string[]): Promise<ExitCode> {
+  let parsed: PipelineCliArgs;
+  try {
+    parsed = parsePipelineArgs(argv);
+  } catch (error) {
+    console.error(`Invalid arguments: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(PIPELINE_HELP);
+    return EXIT_CODES.USAGE_ERROR;
+  }
+
+  if (parsed.help) {
+    console.log(PIPELINE_HELP);
+    return EXIT_CODES.OK;
+  }
+
+  try {
+    const result = await runPipeline(parsed.options);
+    const { counts, exitCode } = result.report;
+    console.log(
+      `Pipeline ${result.report.dryRun ? 'preview' : 'complete'}: ` +
+      `${counts.discovered} discovered, ${counts.accepted} accepted, ${counts.quarantined} quarantined, ` +
+      `${counts.issues} issue(s), ${counts.written} written, ${counts.unchanged} unchanged`,
+    );
+    if (!result.report.dryRun) {
+      console.log(`Reports: ${result.reportPath}, ${result.errorReportPath}`);
+      if (!parsed.options.disableLogFile) {
+        console.log(`Log: ${result.logPath}`);
+      }
+    }
+    if (counts.quarantined > 0) {
+      console.error(`Quarantined ${counts.quarantined} document(s); see ${result.errorReportPath}`);
+    }
+    return exitCode;
+  } catch (error) {
+    console.error(`Pipeline failed: ${error instanceof Error ? error.message : String(error)}`);
+    return EXIT_CODES.FATAL_ERROR;
+  }
+}
