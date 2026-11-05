@@ -51,3 +51,37 @@ const VALUE_FLAGS: Record<string, keyof Omit<PipelineCliArgs['options'], 'dryRun
   '--source-prefix': 'sourcePrefix',
   '--generated-at': 'generatedAt',
 };
+
+/** Parse pipeline CLI arguments; throws on unknown flags or missing values. */
+export function parsePipelineArgs(argv: readonly string[]): PipelineCliArgs {
+  const options: PipelineCliArgs['options'] = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--help' || arg === '-h') {
+      return { options, help: true };
+    }
+    if (arg === '--dry-run') {
+      options.dryRun = true;
+      continue;
+    }
+    if (arg === '--no-log-file') {
+      options.disableLogFile = true;
+      continue;
+    }
+    const key = VALUE_FLAGS[arg];
+    if (key !== undefined) {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith('--')) {
+        throw new Error(`Missing value for ${arg}`);
+      }
+      if (key === 'generatedAt' && Number.isNaN(Date.parse(value))) {
+        throw new Error(`Invalid --generated-at timestamp: ${value}`);
+      }
+      (options as Record<string, unknown>)[key] = value;
+      index += 1;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+  return { options, help: false };
+}
