@@ -32,3 +32,27 @@ export interface TaxonomyLimits {
   maxMatchesPerFlag: number;
 }
 
+export interface Taxonomy {
+  version: number;
+  description?: string;
+  normalization: {
+    stripHiddenCharacters: boolean;
+    foldWidth: boolean;
+    lowercase: boolean;
+  };
+  themes: TaxonomyTheme[];
+  reviewFlags: TaxonomyFlagRule[];
+  duplicateDetection: TaxonomyDuplicateConfig;
+  limits: TaxonomyLimits;
+}
+
+/** One occurrence of a taxonomy keyword in a document. */
+export interface KeywordMatch {
+  keyword: string;
+  /** Normalized character offset of the first occurrence (for deterministic ordering). */
+  offset: number;
+  /** 1-based line number in the normalized text. */
+  line: number;
+  /** Where the keyword was found. */
+  field: 'title' | 'body';
+}
