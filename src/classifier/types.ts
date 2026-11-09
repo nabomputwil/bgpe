@@ -17,3 +17,18 @@ export interface TaxonomyFlagRule {
   rule: 'keyword' | 'duplicate';
   keywords?: string[];
 }
+
+export interface TaxonomyDuplicateConfig {
+  /** Number of leading lines used to build a reusable boilerplate fingerprint. */
+  boilerplateTopLines: number;
+  /** Minimum Jaccard similarity of character bigrams for near-duplicates. */
+  similarityThreshold: number;
+}
+
+export interface TaxonomyLimits {
+  maxTitleChars: number;
+  maxSnippetChars: number;
+  maxTokensPerDocument: number;
+  maxMatchesPerFlag: number;
+}
+
