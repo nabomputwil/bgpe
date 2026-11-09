@@ -1,0 +1,28 @@
+import type { InventoryEntry } from '../inventory.ts';
+import type { ClassificationResult, ReviewFlag, Severity } from '../classifier/types.ts';
+
+/** One indexed document: manifest metadata plus normalized classification output. */
+export interface IndexedDocument {
+  path: string;
+  bytes: number;
+  sha256: string;
+  encoding: InventoryEntry['encoding'];
+  /** Cleaned display title (truncated to taxonomy limit). */
+  title: string;
+  /** Normalized snippet of the body (truncated to taxonomy limit). */
+  snippet: string;
+  /** Frequency-ranked normalized tokens used for full-text search. */
+  tokens: string[];
+  /** Theme identifiers assigned to this document, sorted by descending score. */
+  themes: string[];
+  /** Theme score by theme id. */
+  themeScores: Record<string, number>;
+  /** Review flags for manual review, sorted by descending severity. */
+  flags: ReviewFlag[];
+  /** Highest severity among flags, or null when unflagged. */
+  riskLevel: Severity | null;
+  /** SHA-256 of normalized title + body for exact duplicate detection. */
+  contentHash: string;
+  /** SHA-256 of normalized leading boilerplate lines. */
+  boilerplateHash: string;
+}
