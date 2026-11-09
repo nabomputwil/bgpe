@@ -79,3 +79,15 @@ export interface ReviewFlag {
   /** Similarity score in [0, 1] for near duplicates. */
   similarity?: number;
 }
+
+/** Result of classifying a single document against the taxonomy. */
+export interface ClassificationResult {
+  themes: ThemeAssignment[];
+  flags: ReviewFlag[];
+  /** Normalized body digest used for exact duplicate detection. */
+  contentHash: string;
+  /** Normalized leading lines digest used for boilerplate fingerprinting. */
+  boilerplateHash: string;
+  /** Highest severity across all review flags, or null when no flags apply. */
+  riskLevel: Severity | null;
+}
