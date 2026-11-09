@@ -56,3 +56,26 @@ export interface KeywordMatch {
   /** Where the keyword was found. */
   field: 'title' | 'body';
 }
+
+export interface ThemeAssignment {
+  id: string;
+  label: string;
+  score: number;
+  matchedKeywords: string[];
+}
+
+export interface ReviewFlag {
+  id: string;
+  label: string;
+  severity: Severity;
+  /** Human-readable reason for manual review. */
+  reason: string;
+  /** Normalized keywords found (empty for duplicate flags). */
+  matches: string[];
+  /** For duplicate-content flags: the first document in the duplicate cluster. */
+  duplicateOf?: string;
+  /** For exact duplicates: "exact" when normalized body hashes match, else "near". */
+  duplicateKind?: 'exact' | 'near';
+  /** Similarity score in [0, 1] for near duplicates. */
+  similarity?: number;
+}
