@@ -45,3 +45,15 @@ export function findKeywordMatches(
   }
   return matches;
 }
+
+/** Build a normalized representation of the leading boilerplate lines of a document. */
+export function boilerplateFingerprint(normalizedBody: string, topLines: number): string {
+  return normalizedBody
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .slice(0, topLines)
+    .join('\n');
+}
+
+/** Resolve overlapping keywords by preferring the longest, then earliest match. */
