@@ -44,3 +44,31 @@ export interface IndexSummary {
 }
 
 /** Deterministic, absolute-path-free full-text + theme index. */
+export interface CorpusIndex {
+  version: number;
+  generatedAt: string;
+  root: string;
+  taxonomyPath: string;
+  taxonomyVersion: number;
+  manifestPath: string;
+  fileCount: number;
+  totalBytes: number;
+  /** True when the current on-disk files matched the baseline manifest at build time. */
+  manifestMatches: boolean;
+  summary: IndexSummary;
+  themeCatalog: IndexThemeSummary[];
+  documents: IndexedDocument[];
+  /** Sorted token -> sorted ascending document indices into `documents`. */
+  invertedIndex: Record<string, number[]>;
+  /** Theme id -> sorted ascending document indices. */
+  themeIndex: Record<string, number[]>;
+  /** Review flag id -> sorted ascending document indices. */
+  flagIndex: Record<string, number[]>;
+}
+
+export interface IndexConsistencyIssue {
+  path: string;
+  kind: 'missing' | 'added' | 'modified';
+  detail: string;
+}
+
