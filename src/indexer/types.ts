@@ -89,3 +89,35 @@ export interface IndexBuildResult {
   classifications: Map<string, ClassificationResult>;
 }
 
+export interface IndexQuery {
+  /** Free-text terms; all terms must appear in the document tokens (AND semantics). */
+  terms?: readonly string[];
+  /** Restrict to documents carrying all specified theme ids. */
+  themes?: readonly string[];
+  /** Restrict to documents carrying all specified review flag ids. */
+  flags?: readonly string[];
+  /** Restrict to a specific risk level. */
+  risk?: Severity;
+  /** Substring match on document path. */
+  path?: string;
+  /** Maximum number of results (default 50). */
+  limit?: number;
+  /** Offset into the ordered result set (default 0). */
+  offset?: number;
+}
+
+export interface IndexQueryHit {
+  path: string;
+  title: string;
+  themes: string[];
+  riskLevel: Severity | null;
+  flagIds: string[];
+  score: number;
+}
+
+export interface IndexQueryResult {
+  total: number;
+  offset: number;
+  limit: number;
+  hits: IndexQueryHit[];
+}
