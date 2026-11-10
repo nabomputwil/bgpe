@@ -72,3 +72,20 @@ export interface IndexConsistencyIssue {
   detail: string;
 }
 
+export interface IndexBuildOptions {
+  root?: string;
+  taxonomyPath?: string;
+  manifestPath?: string;
+  outputPath?: string;
+  generatedAt?: string;
+  /** Skip strict manifest consistency check (e.g. when rebuilding a baseline concurrently). */
+  allowManifestMismatch?: boolean;
+}
+
+export interface IndexBuildResult {
+  index: CorpusIndex;
+  outputPath: string;
+  consistencyIssues: IndexConsistencyIssue[];
+  classifications: Map<string, ClassificationResult>;
+}
+
