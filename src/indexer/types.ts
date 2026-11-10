@@ -26,3 +26,21 @@ export interface IndexedDocument {
   /** SHA-256 of normalized leading boilerplate lines. */
   boilerplateHash: string;
 }
+
+export interface IndexThemeSummary {
+  id: string;
+  label: string;
+  documentCount: number;
+}
+
+export interface IndexSummary {
+  themes: Record<string, number>;
+  flags: Record<string, number>;
+  riskLevels: Record<Severity, number>;
+  flaggedDocuments: number;
+  duplicateGroups: number;
+  exactDuplicates: number;
+  nearDuplicates: number;
+}
+
+/** Deterministic, absolute-path-free full-text + theme index. */
