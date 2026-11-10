@@ -1,0 +1,229 @@
+{
+  "version": 1,
+  "description": "Deterministic rule set for theme tagging, promotional wording detection and high-risk gambling / quick-profit flags.",
+  "normalization": {
+    "stripHiddenCharacters": true,
+    "foldWidth": true,
+    "lowercase": true
+  },
+  "themes": [
+    {
+      "id": "lottery-platforms",
+      "label": "博彩平台与开户导流",
+      "weight": 3,
+      "keywords": [
+        "大发",
+        "快3",
+        "快三",
+        "秒速飞艇",
+        "飞艇",
+        "购彩平台",
+        "彩票",
+        "玩彩",
+        "信誉平台",
+        "官网",
+        "开户",
+        "注册",
+        "网址",
+        "大厅",
+        "下注",
+        "投注",
+        "赔率",
+        "充值",
+        "存款",
+        "返利",
+        "代理返佣",
+        "邀请码"
+      ]
+    },
+    {
+      "id": "mentor-coaching",
+      "label": "导师带单与一对一服务",
+      "weight": 3,
+      "keywords": [
+        "导师",
+        "老师",
+        "带赚",
+        "带单",
+        "一对一",
+        "人工计划",
+        "聊天室",
+        "计划群",
+        "微聊好友",
+        "包赚包赔",
+        "回血"
+      ]
+    },
+    {
+      "id": "guaranteed-profit",
+      "label": "必中稳赚与快速获利承诺",
+      "weight": 4,
+      "keywords": [
+        "必中",
+        "稳赚",
+        "包赚",
+        "稳赢",
+        "必胜",
+        "上岸",
+        "回丨血",
+        "回血",
+        "翻盘",
+        "稳收益",
+        "轻松上岸",
+        "三天带你",
+        "不输本金",
+        "稳台",
+        "最高赔率",
+        "胜率98%"
+      ]
+    },
+    {
+      "id": "betting-strategy",
+      "label": "倍投玩法与走势预测",
+      "weight": 2,
+      "keywords": [
+        "倍投",
+        "大小单双",
+        "大单和小双",
+        "大单大双小单小双",
+        "走势",
+        "走势图",
+        "规律",
+        "技巧",
+        "公式",
+        "预测",
+        "辅助器",
+        "长短龙",
+        "砍龙",
+        "和值",
+        "10码",
+        "对刷",
+        "两期",
+        "五期"
+      ]
+    },
+    {
+      "id": "media-publishing",
+      "label": "媒体栏目与伪资讯包装",
+      "weight": 1,
+      "keywords": [
+        "抖音",
+        "简报",
+        "速览",
+        "速递",
+        "公示",
+        "整改通知",
+        "政策总览",
+        "专题快报",
+        "案例观察",
+        "百科",
+        "科普",
+        "财经",
+        "要闻",
+        "百度加速",
+        "金榜",
+        "访谈"
+      ]
+    }
+  ],
+  "reviewFlags": [
+    {
+      "id": "duplicate-content",
+      "label": "重复内容",
+      "severity": "medium",
+      "description": "正文 SHA-256 与另一文档一致（完全重复）或 Boilerplate 指纹重复且标题/正文高度相似。",
+      "rule": "duplicate"
+    },
+    {
+      "id": "promotional-wording",
+      "label": "推广措辞",
+      "severity": "medium",
+      "description": "包含开户导流、注册赠金、返佣、一键注册或诱导咨询等推广表达。",
+      "rule": "keyword",
+      "keywords": [
+        "点击开户",
+        "点击注册",
+        "网址复制浏览器打开",
+        "首存即送",
+        "首存最高可领",
+        "存款3送",
+        "返佣",
+        "返利",
+        "代理返佣",
+        "微聊好友",
+        "一对一为您服务",
+        "老师会一对一",
+        "加群",
+        "联系老师",
+        "免费技巧",
+        "全网最有实力平台",
+        "新客专属",
+        "点击领取"
+      ]
+    },
+    {
+      "id": "high-risk-gambling",
+      "label": "高风险博彩术语",
+      "severity": "high",
+      "description": "涉及博彩平台、彩票投注、倍投玩法或开户充值等高风险博彩术语。",
+      "rule": "keyword",
+      "keywords": [
+        "大发",
+        "快3",
+        "快三",
+        "秒速飞艇",
+        "飞艇",
+        "大小单双",
+        "大单和小双",
+        "倍投",
+        "购彩平台",
+        "玩彩",
+        "彩票",
+        "投注",
+        "赔率",
+        "开户",
+        "充值",
+        "存款",
+        "下注",
+        "竞猜"
+      ]
+    },
+    {
+      "id": "quick-profit-claim",
+      "label": "快速获利承诺",
+      "severity": "high",
+      "description": "包含必中、稳赚、包赔、极速回血、高胜率等高收益或快速获利承诺。",
+      "rule": "keyword",
+      "keywords": [
+        "必中",
+        "稳赚",
+        "包赚",
+        "包赔",
+        "稳赢",
+        "必胜",
+        "上岸",
+        "回血",
+        "回丨血",
+        "三天带你",
+        "两期必中",
+        "2期必中",
+        "五期必中",
+        "胜率98%",
+        "轻松上岸",
+        "不输本金",
+        "只投4把",
+        "稳收益"
+      ]
+    }
+  ],
+  "duplicateDetection": {
+    "boilerplateTopLines": 12,
+    "similarityThreshold": 0.75
+  },
+  "limits": {
+    "maxTitleChars": 120,
+    "maxSnippetChars": 160,
+    "maxTokensPerDocument": 400,
+    "maxMatchesPerFlag": 30
+  }
+}
