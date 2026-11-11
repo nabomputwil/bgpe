@@ -57,3 +57,62 @@ export function boilerplateFingerprint(normalizedBody: string, topLines: number)
 }
 
 /** Resolve overlapping keywords by preferring the longest, then earliest match. */
+function selectMatches(keywords: readonly string[], title: string, body: string, lineOffset: number): KeywordMatch[] {
+  const candidates: KeywordMatch[] = [];
+  for (const keyword of keywords) {
+    candidates.push(...findKeywordMatches(title, keyword, 'title'));
+    candidates.push(...findKeywordMatches(body, keyword, 'body', lineOffset));
+  }
+  candidates.sort((a, b) => {
+    const aLength = a.keyword.length;
+    const bLength = b.keyword.length;
+    if (aLength !== bLength) {
+      return bLength - aLength;
+    }
+    if (a.field !== b.field) {
+      return a.field === 'title' ? -1 : 1;
+    }
+    return a.offset - b.offset || (a.keyword < b.keyword ? -1 : a.keyword > b.keyword ? 1 : 0);
+  });
+
+  const selected: KeywordMatch[] = [];
+  const claimed: Array<{ field: 'title' | 'body'; start: number; end: number }> = [];
+  for (const candidate of candidates) {
+    const end = candidate.offset + candidate.keyword.length;
+    const overlaps = claimed.some(
+      (range) => range.field === candidate.field && candidate.offset < range.end && end > range.start,
+    );
+    if (overlaps) {
+      continue;
+    }
+    claimed.push({ field: candidate.field, start: candidate.offset, end });
+    selected.push(candidate);
+  }
+  selected.sort((a, b) => {
+    if (a.field !== b.field) {
+      return a.field === 'title' ? -1 : 1;
+    }
+    return a.offset - b.offset || (a.keyword < b.keyword ? -1 : a.keyword > b.keyword ? 1 : 0);
+  });
+  return selected;
+}
+
+/** Assign taxonomy themes based on weighted unique keyword hits. */
+export function assignThemes(taxonomy: Taxonomy, title: string, body: string): ThemeAssignment[] {
+  const assignments: ThemeAssignment[] = [];
+  for (const theme of taxonomy.themes) {
+    const keywords = theme.keywords.map((keyword) => normalizeKeyword(keyword, taxonomy.normalization));
+    const matches = selectMatches(keywords, title, body, 1);
+    const unique = [...new Set(matches.map((match) => match.keyword))].sort();
+    if (unique.length === 0) {
+      continue;
+    }
+    assignments.push({
+      id: theme.id,
+      label: theme.label,
+      score: Math.round(unique.length * theme.weight * 100) / 100,
+      matchedKeywords: unique,
+    });
+  }
+  return assignments.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
