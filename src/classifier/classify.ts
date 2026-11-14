@@ -116,3 +116,34 @@ export function assignThemes(taxonomy: Taxonomy, title: string, body: string): T
   }
   return assignments.sort((a, b) => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
+
+/** Evaluate keyword-driven review flags for a single document. */
+export function evaluateKeywordFlags(
+  taxonomy: Taxonomy,
+  title: string,
+  body: string,
+): ReviewFlag[] {
+  const flags: ReviewFlag[] = [];
+  for (const rule of taxonomy.reviewFlags) {
+    if (rule.rule !== 'keyword' || !rule.keywords) {
+      continue;
+    }
+    const keywords = rule.keywords.map((keyword) => normalizeKeyword(keyword, taxonomy.normalization));
+    const matches = selectMatches(keywords, title, body, 1);
+    if (matches.length === 0) {
+      continue;
+    }
+    const unique = [...new Set(matches.map((match) => match.keyword))].sort();
+    const capped = unique.slice(0, taxonomy.limits.maxMatchesPerFlag);
+    flags.push({
+      id: rule.id,
+      label: rule.label,
+      severity: rule.severity,
+      reason: `${rule.description}（命中 ${unique.length} 个词：${capped.join('、')}${unique.length > capped.length ? ' 等' : ''}）`,
+      matches: capped,
+    });
+  }
+  return flags;
+}
+
+/** Combine keyword flags and duplicate flags, computing the highest risk level. */
