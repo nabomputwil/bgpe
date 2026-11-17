@@ -147,3 +147,50 @@ export function evaluateKeywordFlags(
 }
 
 /** Combine keyword flags and duplicate flags, computing the highest risk level. */
+export function finalizeClassification(
+  taxonomy: Taxonomy,
+  themes: ThemeAssignment[],
+  keywordFlags: ReviewFlag[],
+  duplicateFlags: ReviewFlag[],
+  contentHash: string,
+  boilerplateHash: string,
+): ClassificationResult {
+  const flags = [...keywordFlags, ...duplicateFlags].sort((a, b) => {
+    const rankDiff = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
+    return rankDiff !== 0 ? rankDiff : (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  });
+  let riskLevel: Severity | null = null;
+  for (const flag of flags) {
+    if (riskLevel === null || SEVERITY_RANK[flag.severity] > SEVERITY_RANK[riskLevel]) {
+      riskLevel = flag.severity;
+    }
+  }
+  return { themes, flags, contentHash, boilerplateHash, riskLevel };
+}
+
+/** Classify one document using normalized title/body text and taxonomy rules. */
+export function classifyDocument(
+  taxonomy: Taxonomy,
+  input: ClassifyInput,
+): ClassificationResult {
+  const title = normalizeText(input.title, taxonomy.normalization);
+  const body = normalizeText(input.body, taxonomy.normalization);
+  const contentHash = sha256Text(`${title}\n${body}`);
+  const boilerplateHash = sha256Text(boilerplateFingerprint(body, taxonomy.duplicateDetection.boilerplateTopLines));
+  const themes = assignThemes(taxonomy, title, body);
+  const flags = evaluateKeywordFlags(taxonomy, title, body);
+  return finalizeClassification(taxonomy, themes, flags, [], contentHash, boilerplateHash);
+}
+
+/** Extract capped token list for the full-text index. */
+export function extractTokens(taxonomy: Taxonomy, text: string): string[] {
+  const normalized = normalizeText(text, taxonomy.normalization);
+  const counts = new Map<string, number>();
+  for (const token of tokenize(normalized)) {
+    counts.set(token, (counts.get(token) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .slice(0, taxonomy.limits.maxTokensPerDocument)
+    .map(([token]) => token);
+}
