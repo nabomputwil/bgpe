@@ -25,3 +25,24 @@ function findDuplicateRule(taxonomy: Taxonomy): TaxonomyFlagRule {
   }
   return rule;
 }
+
+function makeFlag(
+  rule: TaxonomyFlagRule,
+  duplicateOf: string,
+  kind: 'exact' | 'near',
+  similarity: number,
+): ReviewFlag {
+  return {
+    id: rule.id,
+    label: rule.label,
+    severity: rule.severity,
+    reason:
+      kind === 'exact'
+        ? `正文与 ${duplicateOf} 完全一致（规范化 SHA-256 相同）`
+        : `正文与 ${duplicateOf} 高度相似（字符二元组相似度 ${similarity.toFixed(4)}）`,
+    matches: [],
+    duplicateOf,
+    duplicateKind: kind,
+    similarity,
+  };
+}
