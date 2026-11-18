@@ -46,3 +46,10 @@ function makeFlag(
     similarity,
   };
 }
+
+/**
+ * Group documents by normalized content hash, then by boilerplate fingerprint.
+ * Within each boilerplate group, exact duplicates are flagged against the first
+ * document in sorted path order, and near duplicates are flagged when their
+ * character-bigram similarity meets the configured threshold.
+ */
