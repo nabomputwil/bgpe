@@ -37,3 +37,13 @@ export function normalizeKeyword(keyword: string, options: Taxonomy['normalizati
 }
 
 /** Build a set of character bigrams for near-duplicate similarity comparison. */
+export function bigrams(text: string): Set<string> {
+  const compact = text.replace(/\s+/g, '');
+  const result = new Set<string>();
+  for (let index = 0; index < compact.length - 1; index += 1) {
+    result.add(compact.slice(index, index + 2));
+  }
+  return result;
+}
+
+/** Jaccard similarity of two character-bigram sets, rounded to 4 decimals. */
