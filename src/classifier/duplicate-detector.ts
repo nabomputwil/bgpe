@@ -53,3 +53,74 @@ function makeFlag(
  * document in sorted path order, and near duplicates are flagged when their
  * character-bigram similarity meets the configured threshold.
  */
+export function detectDuplicates(
+  taxonomy: Taxonomy,
+  candidates: readonly DuplicateCandidate[],
+): DuplicateDetectionResult {
+  const rule = findDuplicateRule(taxonomy);
+  const sorted = [...candidates].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  const flagsByPath = new Map<string, ReviewFlag[]>();
+  let exactCount = 0;
+  let nearCount = 0;
+
+  const byContent = new Map<string, DuplicateCandidate[]>();
+  for (const item of sorted) {
+    const group = byContent.get(item.classification.contentHash) ?? [];
+    group.push(item);
+    byContent.set(item.classification.contentHash, group);
+  }
+  for (const group of byContent.values()) {
+    if (group.length < 2) {
+      continue;
+    }
+    const canonical = group[0];
+    for (const item of group.slice(1)) {
+      const list = flagsByPath.get(item.path) ?? [];
+      list.push(makeFlag(rule, canonical.path, 'exact', 1));
+      flagsByPath.set(item.path, list);
+      exactCount += 1;
+    }
+  }
+
+  const exactPaths = new Set(flagsByPath.keys());
+  const byBoilerplate = new Map<string, DuplicateCandidate[]>();
+  for (const item of sorted) {
+    if (exactPaths.has(item.path)) {
+      continue;
+    }
+    const group = byBoilerplate.get(item.classification.boilerplateHash) ?? [];
+    group.push(item);
+    byBoilerplate.set(item.classification.boilerplateHash, group);
+  }
+
+  const threshold = taxonomy.duplicateDetection.similarityThreshold;
+  for (const group of byBoilerplate.values()) {
+    if (group.length < 2) {
+      continue;
+    }
+    const profiles = group.map((item) => ({
+      item,
+      grams: bigrams(`${item.title}\n${item.body}`),
+    }));
+    const representatives: Array<{ item: DuplicateCandidate; grams: Set<string> }> = [];
+    for (const profile of profiles) {
+      let best: { item: DuplicateCandidate; similarity: number } | null = null;
+      for (const rep of representatives) {
+        const similarity = bigramSimilarity(profile.grams, rep.grams);
+        if (similarity >= threshold && (best === null || similarity > best.similarity)) {
+          best = { item: rep.item, similarity };
+        }
+      }
+      if (best !== null) {
+        const list = flagsByPath.get(profile.item.path) ?? [];
+        list.push(makeFlag(rule, best.item.path, 'near', best.similarity));
+        flagsByPath.set(profile.item.path, list);
+        nearCount += 1;
+      } else {
+        representatives.push(profile);
+      }
+    }
+  }
+
+  return { flagsByPath, exactCount, nearCount };
+}
