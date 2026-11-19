@@ -1,0 +1,20 @@
+import { stripHiddenCharacters } from '../core/unicode.ts';
+import type { Taxonomy } from './types.ts';
+
+/** Basic CJK-tolerant tokenization: runs of letters/digits, plus individual Han characters. */
+export function tokenize(text: string): string[] {
+  const tokens: string[] = [];
+  const pattern = /[\p{L}\p{N}]+/gu;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(text)) !== null) {
+    const segment = match[0];
+    if (/^[\u3400-\u9fff\uf900-\ufaff]+$/u.test(segment)) {
+      for (const char of segment) {
+        tokens.push(char);
+      }
+    } else {
+      tokens.push(segment);
+    }
+  }
+  return tokens;
+}
