@@ -144,3 +144,49 @@ function parseReviewFlags(value: unknown, taxonomy: Taxonomy): TaxonomyFlagRule[
     return out;
   });
 }
+
+/** Validate and normalize a parsed taxonomy object, failing fast on malformed rules. */
+export function validateTaxonomy(value: unknown): Taxonomy {
+  if (!isRecord(value)) {
+    throw new TaxonomyError('Taxonomy root must be an object');
+  }
+  const version = assertPositiveInteger(value['version'], 'version');
+  const normalization = parseNormalization(value['normalization']);
+  const base: Taxonomy = {
+    version,
+    normalization,
+    themes: [],
+    reviewFlags: [],
+    duplicateDetection: { boilerplateTopLines: 12, similarityThreshold: 0.75 },
+    limits: { maxTitleChars: 120, maxSnippetChars: 160, maxTokensPerDocument: 400, maxMatchesPerFlag: 30 },
+  };
+  base.themes = parseThemes(value['themes'], base);
+  base.reviewFlags = parseReviewFlags(value['reviewFlags'], base);
+
+  const duplicate = value['duplicateDetection'];
+  if (!isRecord(duplicate)) {
+    throw new TaxonomyError('duplicateDetection must be an object');
+  }
+  const boilerplateTopLines = assertPositiveInteger(duplicate['boilerplateTopLines'], 'duplicateDetection.boilerplateTopLines');
+  const similarityThreshold = assertFiniteNumber(duplicate['similarityThreshold'], 'duplicateDetection.similarityThreshold');
+  if (similarityThreshold <= 0 || similarityThreshold > 1) {
+    throw new TaxonomyError('duplicateDetection.similarityThreshold must be within (0, 1]');
+  }
+  base.duplicateDetection = { boilerplateTopLines, similarityThreshold };
+
+  const limits = value['limits'];
+  if (!isRecord(limits)) {
+    throw new TaxonomyError('limits must be an object');
+  }
+  base.limits = {
+    maxTitleChars: assertPositiveInteger(limits['maxTitleChars'], 'limits.maxTitleChars'),
+    maxSnippetChars: assertPositiveInteger(limits['maxSnippetChars'], 'limits.maxSnippetChars'),
+    maxTokensPerDocument: assertPositiveInteger(limits['maxTokensPerDocument'], 'limits.maxTokensPerDocument'),
+    maxMatchesPerFlag: assertPositiveInteger(limits['maxMatchesPerFlag'], 'limits.maxMatchesPerFlag'),
+  };
+
+  if (typeof value['description'] === 'string') {
+    base.description = value['description'];
+  }
+  return base;
+}
