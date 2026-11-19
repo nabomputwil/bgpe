@@ -30,3 +30,10 @@ export function normalizeText(text: string, options: Taxonomy['normalization']):
   }
   return result.replace(/\s+/g, ' ').trim();
 }
+
+/** Normalize a keyword using the same pipeline as document text. */
+export function normalizeKeyword(keyword: string, options: Taxonomy['normalization']): string {
+  return normalizeText(keyword, options);
+}
+
+/** Build a set of character bigrams for near-duplicate similarity comparison. */
