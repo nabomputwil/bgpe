@@ -47,3 +47,19 @@ export function bigrams(text: string): Set<string> {
 }
 
 /** Jaccard similarity of two character-bigram sets, rounded to 4 decimals. */
+export function bigramSimilarity(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 && b.size === 0) {
+    return 1;
+  }
+  if (a.size === 0 || b.size === 0) {
+    return 0;
+  }
+  let intersection = 0;
+  for (const gram of a) {
+    if (b.has(gram)) {
+      intersection += 1;
+    }
+  }
+  const union = a.size + b.size - intersection;
+  return Math.round((intersection / union) * 10000) / 10000;
+}
