@@ -43,3 +43,15 @@ export function deriveSnippet(body: string, maxChars: number): string {
 }
 
 /** Decode a corpus file leniently for indexing (BOM and hidden characters allowed). */
+export function readIndexableText(root: string, entry: InventoryEntry): { title: string; body: string } {
+  const buffer = readFileSyncSafe(root, entry.path);
+  const { text } = decodeDocument(buffer, entry.path);
+  return { title: text.split(/\r\n|\n|\r/)[0] ?? '', body: text };
+}
+
+function readFileSyncSafe(root: string, relativePath: string): Buffer {
+  // Synchronous read is intentionally avoided; callers use the async wrapper below.
+  throw new Error(`Unreachable: ${root} ${relativePath}`);
+}
+
+/** Assemble inverted indexes and summary counts from indexed documents. */
