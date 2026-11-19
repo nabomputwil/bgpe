@@ -55,3 +55,102 @@ function readFileSyncSafe(root: string, relativePath: string): Buffer {
 }
 
 /** Assemble inverted indexes and summary counts from indexed documents. */
+export function buildIndexStructures(
+  documents: readonly IndexedDocument[],
+  taxonomy: Taxonomy,
+  metadata: {
+    generatedAt: string;
+    taxonomyPath: string;
+    manifestPath: string;
+    totalBytes: number;
+    manifestMatches: boolean;
+  },
+): CorpusIndex {
+  const invertedIndex: Record<string, number[]> = {};
+  const themeIndex: Record<string, number[]> = {};
+  const flagIndex: Record<string, number[]> = {};
+  const themeCounts: Record<string, number> = {};
+  const flagCounts: Record<string, number> = {};
+  const riskLevels: Record<'low' | 'medium' | 'high', number> = { low: 0, medium: 0, high: 0 };
+  let flaggedDocuments = 0;
+  const exactHashes = new Map<string, string>();
+
+  for (const theme of taxonomy.themes) {
+    themeIndex[theme.id] = [];
+    themeCounts[theme.id] = 0;
+  }
+  for (const rule of taxonomy.reviewFlags) {
+    flagIndex[rule.id] = [];
+    flagCounts[rule.id] = 0;
+  }
+
+  documents.forEach((doc, index) => {
+    for (const token of doc.tokens) {
+      const postings = invertedIndex[token] ?? [];
+      if (postings[postings.length - 1] !== index) {
+        postings.push(index);
+      }
+      invertedIndex[token] = postings;
+    }
+    for (const themeId of doc.themes) {
+      if (themeIndex[themeId] === undefined) {
+        themeIndex[themeId] = [];
+        themeCounts[themeId] = 0;
+      }
+      themeIndex[themeId].push(index);
+      themeCounts[themeId] += 1;
+    }
+    for (const flag of doc.flags) {
+      if (flagIndex[flag.id] === undefined) {
+        flagIndex[flag.id] = [];
+        flagCounts[flag.id] = 0;
+      }
+      flagIndex[flag.id].push(index);
+      flagCounts[flag.id] += 1;
+    }
+    if (doc.riskLevel !== null) {
+      riskLevels[doc.riskLevel] += 1;
+      flaggedDocuments += 1;
+    }
+    const owners = exactHashes.get(doc.contentHash);
+    exactHashes.set(doc.contentHash, owners === undefined ? doc.path : `${owners},${doc.path}`);
+  });
+
+  const summary: IndexSummary = {
+    themes: themeCounts,
+    flags: flagCounts,
+    riskLevels,
+    flaggedDocuments,
+    duplicateGroups: [...exactHashes.values()].filter((value) => value.includes(',')).length,
+    exactDuplicates: documents.filter((doc) =>
+      doc.flags.some((flag) => flag.duplicateKind === 'exact'),
+    ).length,
+    nearDuplicates: documents.filter((doc) =>
+      doc.flags.some((flag) => flag.duplicateKind === 'near'),
+    ).length,
+  };
+
+  const themeCatalog: IndexThemeSummary[] = taxonomy.themes.map((theme) => ({
+    id: theme.id,
+    label: theme.label,
+    documentCount: themeCounts[theme.id] ?? 0,
+  }));
+
+  return {
+    version: INDEX_VERSION,
+    generatedAt: metadata.generatedAt,
+    root: '.',
+    taxonomyPath: metadata.taxonomyPath,
+    taxonomyVersion: taxonomy.version,
+    manifestPath: metadata.manifestPath,
+    fileCount: documents.length,
+    totalBytes: metadata.totalBytes,
+    manifestMatches: metadata.manifestMatches,
+    summary,
+    themeCatalog,
+    documents,
+    invertedIndex: Object.fromEntries(Object.entries(invertedIndex).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    themeIndex: Object.fromEntries(Object.entries(themeIndex).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+    flagIndex: Object.fromEntries(Object.entries(flagIndex).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+  };
+}
