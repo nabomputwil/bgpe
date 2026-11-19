@@ -18,3 +18,15 @@ export function tokenize(text: string): string[] {
   }
   return tokens;
 }
+
+/** Normalize text for deterministic keyword matching and tokenization. */
+export function normalizeText(text: string, options: Taxonomy['normalization']): string {
+  let result = options.stripHiddenCharacters ? stripHiddenCharacters(text) : text;
+  if (options.foldWidth) {
+    result = result.normalize('NFKC');
+  }
+  if (options.lowercase) {
+    result = result.toLowerCase();
+  }
+  return result.replace(/\s+/g, ' ').trim();
+}
