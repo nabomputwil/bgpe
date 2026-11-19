@@ -86,3 +86,61 @@ function parseThemes(value: unknown, taxonomy: Taxonomy): TaxonomyTheme[] {
     return { id, label, weight, keywords: [...new Set(normalizedKeywords)] };
   });
 }
+
+function parseReviewFlags(value: unknown, taxonomy: Taxonomy): TaxonomyFlagRule[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TaxonomyError('reviewFlags must be a non-empty array');
+  }
+  const seen = new Set<string>();
+  return value.map((item, index) => {
+    if (!isRecord(item)) {
+      throw new TaxonomyError(`reviewFlags[${index}] must be an object`);
+    }
+    const id = item['id'];
+    const label = item['label'];
+    const severity = item['severity'];
+    const description = item['description'];
+    const rule = item['rule'];
+    if (typeof id !== 'string' || !FLAG_ID.test(id)) {
+      throw new TaxonomyError(`reviewFlags[${index}].id must be a lowercase slug`);
+    }
+    if (seen.has(id)) {
+      throw new TaxonomyError(`Duplicate review flag id: ${id}`);
+    }
+    seen.add(id);
+    if (typeof label !== 'string' || label.trim().length === 0) {
+      throw new TaxonomyError(`reviewFlags[${index}].label must be a non-empty string`);
+    }
+    if (typeof severity !== 'string' || !SEVERITIES.includes(severity as Severity)) {
+      throw new TaxonomyError(`reviewFlags[${index}].severity must be one of ${SEVERITIES.join(', ')}`);
+    }
+    if (typeof description !== 'string' || description.trim().length === 0) {
+      throw new TaxonomyError(`reviewFlags[${index}].description must be a non-empty string`);
+    }
+    if (rule !== 'keyword' && rule !== 'duplicate') {
+      throw new TaxonomyError(`reviewFlags[${index}].rule must be "keyword" or "duplicate"`);
+    }
+    const out: TaxonomyFlagRule = {
+      id,
+      label,
+      severity: severity as Severity,
+      description,
+      rule,
+    };
+    if (rule === 'keyword') {
+      const keywords = item['keywords'];
+      if (!Array.isArray(keywords) || keywords.length === 0) {
+        throw new TaxonomyError(`reviewFlags[${index}].keywords must be a non-empty array`);
+      }
+      out.keywords = [...new Set(
+        keywords.map((keyword, keywordIndex) => {
+          if (typeof keyword !== 'string' || normalizeKeyword(keyword, taxonomy.normalization).length === 0) {
+            throw new TaxonomyError(`reviewFlags[${index}].keywords[${keywordIndex}] must be a non-empty string`);
+          }
+          return normalizeKeyword(keyword, taxonomy.normalization);
+        }),
+      )];
+    }
+    return out;
+  });
+}
