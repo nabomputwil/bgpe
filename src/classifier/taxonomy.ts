@@ -190,3 +190,19 @@ export function validateTaxonomy(value: unknown): Taxonomy {
   }
   return base;
 }
+
+/** Load and validate a taxonomy JSON file from disk. */
+export async function loadTaxonomy(
+  root: string = process.cwd(),
+  taxonomyPath: string = DEFAULT_TAXONOMY_PATH,
+): Promise<Taxonomy> {
+  const absolute = resolve(root, taxonomyPath);
+  const raw = await readFile(absolute, 'utf-8');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new TaxonomyError(`Invalid taxonomy JSON in ${taxonomyPath}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return validateTaxonomy(parsed);
+}
