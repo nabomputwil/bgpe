@@ -154,3 +154,82 @@ export function buildIndexStructures(
     flagIndex: Object.fromEntries(Object.entries(flagIndex).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
   };
 }
+
+/** Build the deterministic full-text index from the baseline manifest and taxonomy. */
+export async function buildCorpusIndex(options: IndexBuildOptions = {}): Promise<IndexBuildResult> {
+  const root = resolve(options.root ?? process.cwd());
+  const taxonomyPath = options.taxonomyPath ?? DEFAULT_TAXONOMY_PATH;
+  const manifestPath = options.manifestPath ?? DEFAULT_MANIFEST_PATH;
+  const outputPath = options.outputPath ?? DEFAULT_INDEX_PATH;
+
+  const taxonomy = await loadTaxonomy(root, taxonomyPath);
+  const { manifest, issues } = await checkManifestConsistency(root, manifestPath);
+  if (issues.length > 0 && options.allowManifestMismatch !== true) {
+    throw new Error(
+      `Manifest consistency check failed (${issues.length} issue(s)); ` +
+      `first: ${issues[0].kind} ${issues[0].path}. Run npm run baseline to refresh the manifest.`,
+    );
+  }
+
+  const classifications = new Map<string, ClassificationResult>();
+  const drafts: Array<{ entry: InventoryEntry; title: string; body: string; text: string }> = [];
+
+  for (const entry of manifest.entries) {
+    const buffer = await readFile(resolve(root, entry.path));
+    const { text } = decodeDocument(buffer, entry.path);
+    const title = deriveTitle(entry.path, taxonomy.limits.maxTitleChars);
+    const body = normalizeText(text, taxonomy.normalization);
+    const classification = classifyDocument(taxonomy, { path: entry.path, title, body });
+    classifications.set(entry.path, classification);
+    drafts.push({ entry, title, body, text });
+  }
+
+  const duplicateResult = detectDuplicates(
+    taxonomy,
+    drafts.map((draft) => ({
+      path: draft.entry.path,
+      title: draft.title,
+      body: draft.body,
+      classification: classifications.get(draft.entry.path)!,
+    })),
+  );
+
+  const documents: IndexedDocument[] = drafts.map((draft) => {
+    const classification = classifications.get(draft.entry.path)!;
+    const duplicateFlags = duplicateResult.flagsByPath.get(draft.entry.path) ?? [];
+    const final = finalizeClassification(
+      taxonomy,
+      classification.themes,
+      classification.flags,
+      duplicateFlags,
+      classification.contentHash,
+      classification.boilerplateHash,
+    );
+    const tokens = extractTokens(taxonomy, `${draft.title} ${draft.body}`);
+    return {
+      path: draft.entry.path,
+      bytes: draft.entry.bytes,
+      sha256: draft.entry.sha256,
+      encoding: draft.entry.encoding,
+      title: draft.title,
+      snippet: deriveSnippet(draft.body, taxonomy.limits.maxSnippetChars),
+      tokens,
+      themes: final.themes.map((theme) => theme.id),
+      themeScores: Object.fromEntries(final.themes.map((theme) => [theme.id, theme.score])),
+      flags: final.flags,
+      riskLevel: final.riskLevel,
+      contentHash: final.contentHash,
+      boilerplateHash: final.boilerplateHash,
+    };
+  });
+
+  const index = buildIndexStructures(documents, taxonomy, {
+    generatedAt: options.generatedAt ?? new Date().toISOString(),
+    taxonomyPath,
+    manifestPath,
+    totalBytes: manifest.totalBytes,
+    manifestMatches: issues.length === 0,
+  });
+
+  return { index, outputPath, consistencyIssues: issues, classifications };
+}
