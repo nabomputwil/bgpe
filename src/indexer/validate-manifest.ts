@@ -39,3 +39,19 @@ export function assertValidManifest(manifest: unknown, label: string): BaselineI
   }
   return manifest as BaselineInventory;
 }
+
+/** Read and validate a baseline manifest from the workspace. */
+export async function loadManifest(
+  root: string,
+  manifestPath: string = DEFAULT_MANIFEST_PATH,
+): Promise<BaselineInventory> {
+  const absolute = resolve(root, manifestPath);
+  const raw = await readFile(absolute, 'utf-8');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`Invalid manifest JSON at ${manifestPath}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return assertValidManifest(parsed, manifestPath);
+}
