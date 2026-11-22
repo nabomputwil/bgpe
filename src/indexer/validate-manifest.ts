@@ -55,3 +55,34 @@ export async function loadManifest(
   }
   return assertValidManifest(parsed, manifestPath);
 }
+
+/**
+ * Compare the manifest against the on-disk Markdown corpus using the same
+ * inventory rules as `verify-baseline`, returning sorted consistency issues.
+ */
+export async function checkManifestConsistency(
+  root: string,
+  manifestPath: string = DEFAULT_MANIFEST_PATH,
+): Promise<{ manifest: BaselineInventory; issues: IndexConsistencyIssue[] }> {
+  const manifest = await loadManifest(root, manifestPath);
+  const current = await buildInventory({ root });
+  const expected = new Map(manifest.entries.map((entry) => [entry.path, entry]));
+  const actual = new Map(current.entries.map((entry) => [entry.path, entry]));
+  const issues: IndexConsistencyIssue[] = [];
+
+  for (const [path, baselineEntry] of expected) {
+    const found = actual.get(path);
+    if (!found) {
+      issues.push({ path, kind: 'missing', detail: 'Manifest entry is missing on disk' });
+    } else if (found.sha256 !== baselineEntry.sha256 || found.bytes !== baselineEntry.bytes) {
+      issues.push({ path, kind: 'modified', detail: 'Raw bytes or SHA-256 differ from manifest' });
+    }
+  }
+  for (const path of actual.keys()) {
+    if (!expected.has(path)) {
+      issues.push({ path, kind: 'added', detail: 'File on disk is not listed in manifest' });
+    }
+  }
+  issues.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return { manifest, issues };
+}
