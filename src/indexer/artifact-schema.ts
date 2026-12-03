@@ -43,3 +43,69 @@ function isIndexArrayMap(value: unknown, size: number): value is Record<string, 
   );
 }
 
+function checkFlag(flag: unknown, path: string, violations: SchemaViolation[]): void {
+  if (!isRecord(flag)) {
+    violations.push({ path, message: 'flag must be an object' });
+    return;
+  }
+  if (typeof flag['id'] !== 'string' || flag['id'].length === 0) {
+    violations.push({ path: `${path}.id`, message: 'flag.id must be a non-empty string' });
+  }
+  if (typeof flag['label'] !== 'string') {
+    violations.push({ path: `${path}.label`, message: 'flag.label must be a string' });
+  }
+  if (typeof flag['severity'] !== 'string' || !SEVERITIES.has(flag['severity'])) {
+    violations.push({ path: `${path}.severity`, message: 'flag.severity must be low, medium or high' });
+  }
+  if (typeof flag['reason'] !== 'string') {
+    violations.push({ path: `${path}.reason`, message: 'flag.reason must be a string' });
+  }
+}
+
+function checkDocument(doc: unknown, path: string, violations: SchemaViolation[]): void {
+  if (!isRecord(doc)) {
+    violations.push({ path, message: 'document must be an object' });
+    return;
+  }
+  if (typeof doc['path'] !== 'string' || doc['path'].length === 0) {
+    violations.push({ path: `${path}.path`, message: 'document.path must be a non-empty string' });
+  }
+  if (!POSITIVE_INTEGER(doc['bytes'])) {
+    violations.push({ path: `${path}.bytes`, message: 'document.bytes must be a non-negative integer' });
+  }
+  if (typeof doc['sha256'] !== 'string' || !SHA256_RE.test(doc['sha256'])) {
+    violations.push({ path: `${path}.sha256`, message: 'document.sha256 must be a 64-char lowercase hex digest' });
+  }
+  if (typeof doc['encoding'] !== 'string' || !ENCODINGS.has(doc['encoding'])) {
+    violations.push({ path: `${path}.encoding`, message: 'document.encoding is not a known encoding' });
+  }
+  if (typeof doc['title'] !== 'string') {
+    violations.push({ path: `${path}.title`, message: 'document.title must be a string' });
+  }
+  if (typeof doc['snippet'] !== 'string') {
+    violations.push({ path: `${path}.snippet`, message: 'document.snippet must be a string' });
+  }
+  if (!isStringArray(doc['tokens'])) {
+    violations.push({ path: `${path}.tokens`, message: 'document.tokens must be an array of strings' });
+  }
+  if (!isStringArray(doc['themes'])) {
+    violations.push({ path: `${path}.themes`, message: 'document.themes must be an array of strings' });
+  }
+  if (!isStringNumberMap(doc['themeScores'])) {
+    violations.push({ path: `${path}.themeScores`, message: 'document.themeScores must map strings to numbers' });
+  }
+  if (!Array.isArray(doc['flags'])) {
+    violations.push({ path: `${path}.flags`, message: 'document.flags must be an array' });
+  } else {
+    doc['flags'].forEach((flag, index) => checkFlag(flag, `${path}.flags[${index}]`, violations));
+  }
+  if (doc['riskLevel'] !== null && (typeof doc['riskLevel'] !== 'string' || !SEVERITIES.has(doc['riskLevel']))) {
+    violations.push({ path: `${path}.riskLevel`, message: 'document.riskLevel must be null, low, medium or high' });
+  }
+  if (typeof doc['contentHash'] !== 'string' || !SHA256_RE.test(doc['contentHash'])) {
+    violations.push({ path: `${path}.contentHash`, message: 'document.contentHash must be a 64-char lowercase hex digest' });
+  }
+  if (typeof doc['boilerplateHash'] !== 'string' || !SHA256_RE.test(doc['boilerplateHash'])) {
+    violations.push({ path: `${path}.boilerplateHash`, message: 'document.boilerplateHash must be a 64-char lowercase hex digest' });
+  }
+}
