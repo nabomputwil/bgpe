@@ -220,3 +220,13 @@ export function validateIndexSchema(value: unknown): SchemaCheckResult {
 
   return { valid: violations.length === 0, violations };
 }
+
+/** Validate an index and throw a descriptive error when the schema is violated. */
+export function assertValidIndexSchema(value: unknown, label = 'corpus index'): asserts value is CorpusIndex {
+  const result = validateIndexSchema(value);
+  if (!result.valid) {
+    throw new Error(`Invalid ${label}: ${result.violations.map((v) => `${v.path}: ${v.message}`).join('; ')}`);
+  }
+}
+
+export type { IndexedDocument, IndexThemeSummary };
