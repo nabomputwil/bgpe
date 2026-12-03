@@ -31,3 +31,34 @@ export interface IndexCliResult {
 }
 
 const HELP_TEXT = `Usage: node src/indexer/cli.ts [options]
+
+Build the deterministic full-text / theme index from the baseline inventory and
+taxonomy, validate its artifact schema and write data/index.json.
+
+Options:
+  --root <dir>                  Workspace root (default: current directory)
+  --taxonomy <path>             Taxonomy path (default: data/taxonomy.json)
+  --manifest <path>             Baseline manifest path (default: data/baseline-inventory.json)
+  --output <path>               Index output path (default: data/index.json)
+  --generated-at <iso>          Fixed ISO timestamp for deterministic output
+  --allow-manifest-mismatch     Build even when disk files differ from the manifest
+  --check-only                  Validate schema without writing the index file
+  --dry-run                     Preview without writing any file
+  --help                        Print this help message
+
+Exit codes:
+  0  Index built (or previewed) and schema validated
+  2  Invalid CLI usage
+  3  Generated artifact failed schema validation
+  4  Fatal I/O or internal failure
+`;
+
+const VALUE_FLAGS: Record<string, keyof IndexCliOptions> = {
+  '--root': 'root',
+  '--taxonomy': 'taxonomyPath',
+  '--manifest': 'manifestPath',
+  '--output': 'outputPath',
+  '--generated-at': 'generatedAt',
+};
+
+/** Parse index CLI arguments, throwing a descriptive error on invalid input. */
