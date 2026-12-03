@@ -157,3 +157,9 @@ export async function executeIndexCli(argv: readonly string[]): Promise<IndexCli
     return { exitCode: EXIT_CODES.FATAL_ERROR, fileCount: 0, violations: [], written: false };
   }
 }
+
+const isDirectRun = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isDirectRun) {
+  process.exitCode = (await executeIndexCli(process.argv.slice(2))).exitCode;
+}
