@@ -98,3 +98,62 @@ export function parseIndexArgs(argv: readonly string[]): { options: IndexCliOpti
   }
   return { options, help: false };
 }
+
+/**
+ * Execute the index CLI without terminating the process, returning an exit code
+ * suitable for `process.exitCode`.
+ */
+export async function executeIndexCli(argv: readonly string[]): Promise<IndexCliResult> {
+  let parsed: { options: IndexCliOptions; help: boolean };
+  try {
+    parsed = parseIndexArgs(argv);
+  } catch (error) {
+    console.error(`Invalid arguments: ${error instanceof Error ? error.message : String(error)}`);
+    console.error(HELP_TEXT);
+    return { exitCode: EXIT_CODES.USAGE_ERROR, fileCount: 0, violations: [], written: false };
+  }
+
+  if (parsed.help) {
+    console.log(HELP_TEXT);
+    return { exitCode: EXIT_CODES.OK, fileCount: 0, violations: [], written: false };
+  }
+
+  try {
+    const { options } = parsed;
+    const { index, outputPath } = await buildCorpusIndex({
+      root: options.root,
+      taxonomyPath: options.taxonomyPath ?? DEFAULT_TAXONOMY_PATH,
+      manifestPath: options.manifestPath ?? DEFAULT_MANIFEST_PATH,
+      outputPath: options.outputPath ?? DEFAULT_INDEX_PATH,
+      generatedAt: options.generatedAt,
+      allowManifestMismatch: options.allowManifestMismatch === true,
+    });
+    const check = validateIndexSchema(index);
+    if (!check.valid) {
+      const messages = check.violations.map((v) => `${v.path}: ${v.message}`);
+      console.error(`Index schema validation failed: ${messages.join('; ')}`);
+      return { exitCode: EXIT_CODES.SCHEMA_ERROR, fileCount: index.fileCount, violations: messages, written: false };
+    }
+    assertValidIndexSchema(index);
+
+    let written = false;
+    if (!options.dryRun && !options.checkOnly) {
+      const absolute = resolve(options.root ?? process.cwd(), outputPath);
+      await mkdir(dirname(absolute), { recursive: true });
+      const serialized = `${JSON.stringify(index, null, 2)}\n`;
+      const existing = await readFile(absolute, 'utf-8').catch(() => null);
+      if (existing !== serialized) {
+        await writeFile(absolute, serialized, 'utf-8');
+        written = true;
+      }
+    }
+    console.log(
+      `Index ${options.checkOnly ? 'checked' : options.dryRun ? 'previewed' : written ? 'written' : 'unchanged'}: ` +
+      `${index.fileCount} document(s), ${index.totalBytes} bytes, schema valid`,
+    );
+    return { exitCode: EXIT_CODES.OK, fileCount: index.fileCount, violations: [], written };
+  } catch (error) {
+    console.error(`Index build failed: ${error instanceof Error ? error.message : String(error)}`);
+    return { exitCode: EXIT_CODES.FATAL_ERROR, fileCount: 0, violations: [], written: false };
+  }
+}
