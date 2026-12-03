@@ -109,3 +109,24 @@ function checkDocument(doc: unknown, path: string, violations: SchemaViolation[]
     violations.push({ path: `${path}.boilerplateHash`, message: 'document.boilerplateHash must be a 64-char lowercase hex digest' });
   }
 }
+
+function checkThemeSummary(item: unknown, path: string, violations: SchemaViolation[]): void {
+  if (!isRecord(item)) {
+    violations.push({ path, message: 'themeCatalog entry must be an object' });
+    return;
+  }
+  if (typeof item['id'] !== 'string' || item['id'].length === 0) {
+    violations.push({ path: `${path}.id`, message: 'themeCatalog entry id must be a non-empty string' });
+  }
+  if (typeof item['label'] !== 'string') {
+    violations.push({ path: `${path}.label`, message: 'themeCatalog entry label must be a string' });
+  }
+  if (!POSITIVE_INTEGER(item['documentCount'])) {
+    violations.push({ path: `${path}.documentCount`, message: 'themeCatalog entry documentCount must be a non-negative integer' });
+  }
+}
+
+/**
+ * Validate the structural schema and cross-field invariants of a generated
+ * corpus index. Returns all violations instead of throwing on the first one.
+ */
