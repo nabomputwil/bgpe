@@ -130,3 +130,93 @@ function checkThemeSummary(item: unknown, path: string, violations: SchemaViolat
  * Validate the structural schema and cross-field invariants of a generated
  * corpus index. Returns all violations instead of throwing on the first one.
  */
+export function validateIndexSchema(value: unknown): SchemaCheckResult {
+  const violations: SchemaViolation[] = [];
+  if (!isRecord(value)) {
+    return { valid: false, violations: [{ path: '$', message: 'index root must be an object' }] };
+  }
+  if (value['version'] !== INDEX_VERSION) {
+    violations.push({ path: 'version', message: `version must be ${INDEX_VERSION}` });
+  }
+  if (typeof value['generatedAt'] !== 'string' || !ISO_DATE_RE.test(value['generatedAt'])) {
+    violations.push({ path: 'generatedAt', message: 'generatedAt must be an ISO-8601 UTC timestamp' });
+  }
+  if (value['root'] !== '.') {
+    violations.push({ path: 'root', message: 'root must be "." (absolute-path-free)' });
+  }
+  for (const field of ['taxonomyPath', 'taxonomyVersion', 'manifestPath', 'manifestMatches', 'totalBytes'] as const) {
+    if (value[field] === undefined) {
+      violations.push({ path: field, message: `${field} is required` });
+    }
+  }
+  if (typeof value['taxonomyPath'] !== 'string' || value['taxonomyPath'].length === 0) {
+    violations.push({ path: 'taxonomyPath', message: 'taxonomyPath must be a non-empty string' });
+  }
+  if (!POSITIVE_INTEGER(value['taxonomyVersion'])) {
+    violations.push({ path: 'taxonomyVersion', message: 'taxonomyVersion must be a non-negative integer' });
+  }
+  if (typeof value['manifestPath'] !== 'string' || value['manifestPath'].length === 0) {
+    violations.push({ path: 'manifestPath', message: 'manifestPath must be a non-empty string' });
+  }
+  if (typeof value['manifestMatches'] !== 'boolean') {
+    violations.push({ path: 'manifestMatches', message: 'manifestMatches must be a boolean' });
+  }
+  if (!POSITIVE_INTEGER(value['totalBytes'])) {
+    violations.push({ path: 'totalBytes', message: 'totalBytes must be a non-negative integer' });
+  }
+  if (!POSITIVE_INTEGER(value['fileCount'])) {
+    violations.push({ path: 'fileCount', message: 'fileCount must be a non-negative integer' });
+  }
+
+  const summary = value['summary'];
+  if (!isRecord(summary)) {
+    violations.push({ path: 'summary', message: 'summary must be an object' });
+  } else {
+    if (!isStringNumberMap(summary['themes'])) {
+      violations.push({ path: 'summary.themes', message: 'summary.themes must map strings to numbers' });
+    }
+    if (!isStringNumberMap(summary['flags'])) {
+      violations.push({ path: 'summary.flags', message: 'summary.flags must map strings to numbers' });
+    }
+    const riskLevels = summary['riskLevels'];
+    if (!isRecord(riskLevels) || !['low', 'medium', 'high'].every((level) => Number.isInteger(riskLevels[level]))) {
+      violations.push({ path: 'summary.riskLevels', message: 'summary.riskLevels must contain low, medium and high integers' });
+    }
+    for (const field of ['flaggedDocuments', 'duplicateGroups', 'exactDuplicates', 'nearDuplicates'] as const) {
+      if (!POSITIVE_INTEGER(summary[field])) {
+        violations.push({ path: `summary.${field}`, message: `summary.${field} must be a non-negative integer` });
+      }
+    }
+  }
+
+  if (!Array.isArray(value['themeCatalog'])) {
+    violations.push({ path: 'themeCatalog', message: 'themeCatalog must be an array' });
+  } else {
+    value['themeCatalog'].forEach((item, index) => checkThemeSummary(item, `themeCatalog[${index}]`, violations));
+  }
+
+  if (!Array.isArray(value['documents'])) {
+    violations.push({ path: 'documents', message: 'documents must be an array' });
+  } else {
+    value['documents'].forEach((doc, index) => checkDocument(doc, `documents[${index}]`, violations));
+  }
+
+  const size = Array.isArray(value['documents']) ? value['documents'].length : 0;
+  if (value['fileCount'] !== size) {
+    violations.push({ path: 'fileCount', message: `fileCount (${String(value['fileCount'])}) does not match documents.length (${size})` });
+  }
+  for (const field of ['invertedIndex', 'themeIndex', 'flagIndex'] as const) {
+    const postings = value[field];
+    if (!isRecord(postings)) {
+      violations.push({ path: field, message: `${field} must be an object` });
+    } else {
+      for (const [key, indices] of Object.entries(postings)) {
+        if (!isIndexArrayMap({ [key]: indices }, size) || !Array.isArray(indices)) {
+          violations.push({ path: `${field}.${key}`, message: `${field} postings must be document indices in [0, ${size})` });
+        }
+      }
+    }
+  }
+
+  return { valid: violations.length === 0, violations };
+}
