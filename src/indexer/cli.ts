@@ -62,3 +62,39 @@ const VALUE_FLAGS: Record<string, keyof IndexCliOptions> = {
 };
 
 /** Parse index CLI arguments, throwing a descriptive error on invalid input. */
+export function parseIndexArgs(argv: readonly string[]): { options: IndexCliOptions; help: boolean } {
+  const options: IndexCliOptions = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index];
+    if (arg === '--help' || arg === '-h') {
+      return { options, help: true };
+    }
+    if (arg === '--allow-manifest-mismatch') {
+      options.allowManifestMismatch = true;
+      continue;
+    }
+    if (arg === '--check-only') {
+      options.checkOnly = true;
+      continue;
+    }
+    if (arg === '--dry-run') {
+      options.dryRun = true;
+      continue;
+    }
+    const key = VALUE_FLAGS[arg];
+    if (key !== undefined) {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith('--')) {
+        throw new Error(`Missing value for ${arg}`);
+      }
+      if (key === 'generatedAt' && Number.isNaN(Date.parse(value))) {
+        throw new Error(`Invalid --generated-at timestamp: ${value}`);
+      }
+      (options as Record<string, unknown>)[key] = value;
+      index += 1;
+      continue;
+    }
+    throw new Error(`Unknown argument: ${arg}`);
+  }
+  return { options, help: false };
+}
