@@ -73,7 +73,7 @@ export function assertInsideRoot(root: string, relativePath: string, label: stri
 }
 
 /** List root-level Markdown source files matching the configured prefix. */
-export async function discoverSourceFiles(root: string, sourcePrefix: string): Promise<string[]> {
+export function discoverSourceFiles(root: string, sourcePrefix: string): string[] {
   if (typeof sourcePrefix !== 'string' || sourcePrefix.length === 0 || sourcePrefix.includes('/') || sourcePrefix.includes('\\')) {
     throw new Error(`Invalid sourcePrefix: ${JSON.stringify(sourcePrefix)}`);
   }
