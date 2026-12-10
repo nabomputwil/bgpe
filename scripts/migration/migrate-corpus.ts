@@ -77,7 +77,7 @@ export function discoverSourceFiles(root: string, sourcePrefix: string): string[
   if (typeof sourcePrefix !== 'string' || sourcePrefix.length === 0 || sourcePrefix.includes('/') || sourcePrefix.includes('\\')) {
     throw new Error(`Invalid sourcePrefix: ${JSON.stringify(sourcePrefix)}`);
   }
-  const dirents = await readdir(root, { withFileTypes: true });
+  const dirents = readdirSync(root, { withFileTypes: true });
   return dirents
     .filter(
       (entry) =>
